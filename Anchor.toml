@@ -12,7 +12,7 @@ trueflock = "5wQ2K7bxWzha1qHCH8xMiE7Absf1Fhjyr1gvvWoLSAzg"
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "https://api.devnet.solana.com"
+cluster = "localnet"
 wallet = "~/devnet-wallet.json"
 
 [scripts]
