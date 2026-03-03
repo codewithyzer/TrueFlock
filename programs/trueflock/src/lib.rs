@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("5wQ2K7bxWzha1qHCH8xMiE7Absf1Fhjyr1gvvWoLSAzg");
+declare_id!("AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU");
 
 #[program]
 pub mod trueflock {

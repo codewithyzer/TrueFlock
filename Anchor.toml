@@ -6,14 +6,17 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-trueflock = "5wQ2K7bxWzha1qHCH8xMiE7Absf1Fhjyr1gvvWoLSAzg"
+trueflock = "AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU"
+
+[programs.devnet]
+trueflock = "AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "localnet"
-wallet = "~/devnet-wallet.json"
+cluster = "devnet"
+wallet = "~/new-devnet-wallet.json"
 
 [scripts]
 test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 \"tests/**/*.ts\""
