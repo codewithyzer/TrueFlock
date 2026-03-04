@@ -10,6 +10,7 @@ import { AdminPanel } from "./components/AdminPanel";
 import { SupplierPanel } from "./components/SupplierPanel";
 import { CertifierPanel } from "./components/CertifierPanel";
 import { ManufacturerPanel } from "./components/ManufacturerPanel";
+import { TracePanel } from "./components/TracePanel";
 
 type PanelKey = "overview" | "apply" | "admin" | "supplier" | "manufacturer" | "certifier" | "trace";
 
@@ -50,15 +51,6 @@ function PanelTabs({
           {t.label}
         </button>
       ))}
-    </div>
-  );
-}
-
-function TracePanel() {
-  return (
-    <div className="card">
-      <h3>Trace Explorer</h3>
-      <p className="p">Coming next: search by batch/certificate and show on-chain provenance.</p>
     </div>
   );
 }

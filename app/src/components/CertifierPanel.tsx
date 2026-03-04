@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { useIngredients } from "../solana/useIngredients";
 import { useVerifyIngredient } from "../solana/useVerifyIngredient";
+import { useAllBatches } from "../solana/useAllBatches";
+import { useIssueCertificate } from "../solana/useIssueCertificate";
 
 export function CertifierPanel() {
     const { items, loading, refresh } = useIngredients({
         onlyPending: true,
     });
+
     const { verifyIngredient } = useVerifyIngredient();
+    const { items: batches, refresh: refreshBatches } = useAllBatches();
+    const { issueCertificate } = useIssueCertificate();
 
     const [working, setWorking] = useState(false);
-
-    const pending = items.filter((i) => i.halalStatus === "Pending");
+    const [certificateId, setCertificateId] = useState("");
 
     async function approve(pubkey: any) {
         setWorking(true);
@@ -20,7 +24,6 @@ export function CertifierPanel() {
             await refresh();
         } catch (e) {
             console.error(e);
-            alert("Verification failed");
         }
 
         setWorking(false);
@@ -34,48 +37,46 @@ export function CertifierPanel() {
             await refresh();
         } catch (e) {
             console.error(e);
-            alert("Rejection failed");
         }
 
         setWorking(false);
     }
 
+    async function certify(batchPubkey: any) {
+        if (!certificateId) {
+            alert("Enter certificate ID");
+            return;
+        }
+
+        setWorking(true);
+
+        try {
+            await issueCertificate(batchPubkey, certificateId);
+            await refreshBatches();
+            setCertificateId("");
+        } catch (e) {
+            console.error(e);
+            alert("Certificate failed");
+        }
+
+        setWorking(false);
+    }
+
+    const pendingBatches = batches.filter((b) => !b.certified);
+
     return (
         <div className="card">
             <h3>Certifier Panel</h3>
-            <p className="p">
-                Review ingredient submissions and verify halal status.
-            </p>
 
             <div className="hr" />
 
-            {loading && <p>Loading ingredients...</p>}
+            <h4>Pending Ingredient Verification</h4>
 
-            {pending.length === 0 && !loading && (
-                <p>No pending ingredients.</p>
-            )}
+            {items.map((item) => (
+                <div key={item.pubkey.toBase58()}>
+                    <b>{item.name}</b>
 
-            {pending.map((item) => (
-                <div
-                    key={item.pubkey.toBase58()}
-                    style={{
-                        border: "1px solid rgba(255,255,255,.1)",
-                        padding: 12,
-                        marginBottom: 10,
-                        borderRadius: 8,
-                    }}
-                >
-                    <div>
-                        <b>{item.name}</b>
-                    </div>
-
-                    <div className="small">{item.description}</div>
-
-                    <div className="small">
-                        Supplier: {item.supplierWallet}
-                    </div>
-
-                    <div style={{ marginTop: 8, display: "flex", gap: 10 }}>
+                    <div style={{ marginTop: 6 }}>
                         <button
                             className="roleBtn"
                             disabled={working}
@@ -92,6 +93,30 @@ export function CertifierPanel() {
                             Reject
                         </button>
                     </div>
+                </div>
+            ))}
+
+            <div className="hr" />
+
+            <h4>Issue Halal Certificate</h4>
+
+            <input
+                placeholder="Certificate ID"
+                value={certificateId}
+                onChange={(e) => setCertificateId(e.target.value)}
+            />
+
+            {pendingBatches.map((batch) => (
+                <div key={batch.pubkey.toBase58()}>
+                    Batch #{batch.batchId}
+
+                    <button
+                        className="roleBtn"
+                        disabled={working}
+                        onClick={() => certify(batch.pubkey)}
+                    >
+                        Issue Certificate
+                    </button>
                 </div>
             ))}
         </div>
