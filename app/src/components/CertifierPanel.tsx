@@ -1,76 +1,99 @@
-import { useVerifyIngredient } from "../solana/useVerifyIngredients";
+import { useState } from "react";
 import { useIngredients } from "../solana/useIngredients";
+import { useVerifyIngredient } from "../solana/useVerifyIngredient";
 
 export function CertifierPanel() {
-    const ingredients = useIngredients();
-    const { verify } = useVerifyIngredient();
+    const { items, loading, refresh } = useIngredients({
+        onlyPending: true,
+    });
+    const { verifyIngredient } = useVerifyIngredient();
+
+    const [working, setWorking] = useState(false);
+
+    const pending = items.filter((i) => i.halalStatus === "Pending");
 
     async function approve(pubkey: any) {
+        setWorking(true);
+
         try {
-            const tx = await verify(pubkey, true);
-            alert(`Ingredient approved\n${tx}`);
-            ingredients.refresh();
-        } catch (err) {
-            console.error(err);
-            alert("Approve failed");
+            await verifyIngredient(pubkey, true);
+            await refresh();
+        } catch (e) {
+            console.error(e);
+            alert("Verification failed");
         }
+
+        setWorking(false);
     }
 
     async function reject(pubkey: any) {
+        setWorking(true);
+
         try {
-            const tx = await verify(pubkey, false);
-            alert(`Ingredient rejected\n${tx}`);
-            ingredients.refresh();
-        } catch (err) {
-            console.error(err);
-            alert("Reject failed");
+            await verifyIngredient(pubkey, false);
+            await refresh();
+        } catch (e) {
+            console.error(e);
+            alert("Rejection failed");
         }
+
+        setWorking(false);
     }
 
     return (
         <div className="card">
             <h3>Certifier Panel</h3>
+            <p className="p">
+                Review ingredient submissions and verify halal status.
+            </p>
 
-            {ingredients.loading && <p>Loading ingredients...</p>}
+            <div className="hr" />
 
-            <div style={{ display: "grid", gap: 12 }}>
-                {ingredients.items.map((it) => (
-                    <div
-                        key={it.pubkey.toBase58()}
-                        style={{
-                            border: "1px solid rgba(255,255,255,.1)",
-                            borderRadius: 12,
-                            padding: 12,
-                        }}
-                    >
-                        <strong>
-                            #{it.ingredientId} — {it.name}
-                        </strong>
+            {loading && <p>Loading ingredients...</p>}
 
-                        <div style={{ marginTop: 6 }}>{it.description}</div>
+            {pending.length === 0 && !loading && (
+                <p>No pending ingredients.</p>
+            )}
 
-                        <div style={{ marginTop: 6 }}>
-                            Status: <b>{it.halalStatus}</b>
-                        </div>
-
-                        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                            <button
-                                className="roleBtn"
-                                onClick={() => approve(it.pubkey)}
-                            >
-                                Approve
-                            </button>
-
-                            <button
-                                className="roleBtn"
-                                onClick={() => reject(it.pubkey)}
-                            >
-                                Reject
-                            </button>
-                        </div>
+            {pending.map((item) => (
+                <div
+                    key={item.pubkey.toBase58()}
+                    style={{
+                        border: "1px solid rgba(255,255,255,.1)",
+                        padding: 12,
+                        marginBottom: 10,
+                        borderRadius: 8,
+                    }}
+                >
+                    <div>
+                        <b>{item.name}</b>
                     </div>
-                ))}
-            </div>
+
+                    <div className="small">{item.description}</div>
+
+                    <div className="small">
+                        Supplier: {item.supplierWallet}
+                    </div>
+
+                    <div style={{ marginTop: 8, display: "flex", gap: 10 }}>
+                        <button
+                            className="roleBtn"
+                            disabled={working}
+                            onClick={() => approve(item.pubkey)}
+                        >
+                            Approve
+                        </button>
+
+                        <button
+                            className="roleBtn"
+                            disabled={working}
+                            onClick={() => reject(item.pubkey)}
+                        >
+                            Reject
+                        </button>
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }
