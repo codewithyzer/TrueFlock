@@ -17,14 +17,17 @@ function parseHalal(statusObj: any): HalalName {
 
 export type IngredientRow = {
   pubkey: PublicKey;
-  ingredientId: string; // display-safe
+  ingredientId: string;
   name: string;
   description: string;
   halalStatus: HalalName;
   supplierWallet: string;
 };
 
-export function useIngredients() {
+export function useIngredients(options?: {
+  onlyMine?: boolean;
+  onlyPending?: boolean;
+}) {
   const { publicKey } = useWallet();
   const program = useProgram();
 
@@ -39,39 +42,44 @@ export function useIngredients() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!program || !publicKey) return;
+    if (!program) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      // simple (safe) approach for now: fetch all, then filter client-side.
-      // Works fine for devnet prototype.
       const all = await (program.account as any)["ingredient"].all();
 
-      const mine = all
-        .map((x: any) => {
-          const acc = x.account;
+      let rows: IngredientRow[] = all.map((x: any) => {
+        const acc = x.account;
 
-          const supplierWalletPk: PublicKey | undefined =
-            acc.supplierWallet ?? acc.supplier_wallet ?? acc.supplier;
+        const supplierWalletPk: PublicKey | undefined =
+          acc.supplierWallet ?? acc.supplier_wallet ?? acc.supplier;
 
-          const ingredientIdBn: BN | undefined =
-            acc.ingredientId ?? acc.ingredient_id;
+        const ingredientIdBn: BN | undefined =
+          acc.ingredientId ?? acc.ingredient_id;
 
-          return {
-            pubkey: x.publicKey as PublicKey,
-            ingredientId: ingredientIdBn ? ingredientIdBn.toString(10) : "—",
-            name: acc.name ?? "",
-            description: acc.description ?? "",
-            halalStatus: parseHalal(acc.halalStatus ?? acc.halal_status),
-            supplierWallet: supplierWalletPk ? supplierWalletPk.toBase58() : "—",
-          } as IngredientRow;
-        })
-        .filter((row: IngredientRow) => row.supplierWallet === publicKey.toBase58());
+        return {
+          pubkey: x.publicKey as PublicKey,
+          ingredientId: ingredientIdBn ? ingredientIdBn.toString(10) : "—",
+          name: acc.name ?? "",
+          description: acc.description ?? "",
+          halalStatus: parseHalal(acc.halalStatus ?? acc.halal_status),
+          supplierWallet: supplierWalletPk ? supplierWalletPk.toBase58() : "—",
+        };
+      });
 
-      // newest first (not perfect, but better UX)
-      setItems(mine.reverse());
+      // show only my ingredients (SupplierPanel)
+      if (options?.onlyMine && publicKey) {
+        rows = rows.filter((row) => row.supplierWallet === publicKey.toBase58());
+      }
+
+      // show only pending (CertifierPanel)
+      if (options?.onlyPending) {
+        rows = rows.filter((row) => row.halalStatus === "Pending");
+      }
+
+      setItems(rows.reverse());
     } catch (e: any) {
       console.error(e);
       setError(e?.message ?? "Failed to load ingredients");
@@ -79,7 +87,7 @@ export function useIngredients() {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey]);
+  }, [program, publicKey, options]);
 
   useEffect(() => {
     refresh();
@@ -112,6 +120,7 @@ export function useIngredients() {
           .rpc();
 
         await refresh();
+
         return { tx, ingredientPda: ingPda };
       } finally {
         setCreating(false);

@@ -8,6 +8,7 @@ import { useParticipant } from "./solana/useParticipant";
 
 import { AdminPanel } from "./components/AdminPanel";
 import { SupplierPanel } from "./components/SupplierPanel";
+import { CertifierPanel } from "./components/CertifierPanel";
 
 type PanelKey = "overview" | "apply" | "admin" | "supplier" | "manufacturer" | "certifier" | "trace";
 
@@ -57,15 +58,6 @@ function ManufacturerPanel() {
     <div className="card">
       <h3>Manufacturer Panel</h3>
       <p className="p">Coming next: Create Batch + attach verified ingredients + list batches.</p>
-    </div>
-  );
-}
-
-function CertifierPanel() {
-  return (
-    <div className="card">
-      <h3>Certifier Panel</h3>
-      <p className="p">Coming next: Verify Ingredient + Issue Certificate + pending queues.</p>
     </div>
   );
 }
