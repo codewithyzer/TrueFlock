@@ -58,50 +58,26 @@ export function SupplierPanel() {
 
             <div style={{ display: "grid", gap: 10 }}>
                 <input
+                    className="app-input"
                     value={ingredientId}
                     onChange={(e) => setIngredientId(e.target.value)}
                     placeholder="Ingredient ID (u64) e.g. 1"
-                    style={{
-                        width: "100%",
-                        padding: "12px 12px",
-                        borderRadius: 14,
-                        border: "1px solid rgba(255,255,255,.12)",
-                        background: "rgba(255,255,255,.04)",
-                        color: "rgba(255,255,255,.92)",
-                        outline: "none",
-                    }}
                 />
 
                 <input
+                    className="app-input"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ingredient name (e.g. Corn)"
-                    style={{
-                        width: "100%",
-                        padding: "12px 12px",
-                        borderRadius: 14,
-                        border: "1px solid rgba(255,255,255,.12)",
-                        background: "rgba(255,255,255,.04)",
-                        color: "rgba(255,255,255,.92)",
-                        outline: "none",
-                    }}
                 />
 
                 <textarea
+                    className="app-input"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Description (e.g. Organic corn feed ingredient)"
                     rows={4}
-                    style={{
-                        width: "100%",
-                        padding: "12px 12px",
-                        borderRadius: 14,
-                        border: "1px solid rgba(255,255,255,.12)",
-                        background: "rgba(255,255,255,.04)",
-                        color: "rgba(255,255,255,.92)",
-                        outline: "none",
-                        resize: "vertical",
-                    }}
+                    style={{ resize: "vertical" }}
                 />
 
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -134,28 +110,23 @@ export function SupplierPanel() {
                 {ingredients.items.map((it) => (
                     <div
                         key={it.pubkey.toBase58()}
-                        style={{
-                            border: "1px solid rgba(255,255,255,.10)",
-                            borderRadius: 14,
-                            padding: 12,
-                            background: "rgba(255,255,255,.03)",
-                        }}
+                        className="item-card"
                     >
                         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                            <div style={{ fontWeight: 700 }}>
+                            <div style={{ fontWeight: 700, fontSize: 14 }}>
                                 #{it.ingredientId} — {it.name}
                             </div>
-                            <div className="badge" style={{ width: "fit-content" }}>
+                            <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`}>
                                 {it.halalStatus}
-                            </div>
+                            </span>
                         </div>
 
-                        <div className="small" style={{ marginTop: 6, opacity: 0.9 }}>
+                        <div className="small" style={{ marginTop: 6 }}>
                             {it.description}
                         </div>
 
-                        <div className="small" style={{ marginTop: 8, opacity: 0.8 }}>
-                            Ingredient PDA: {it.pubkey.toBase58()}
+                        <div className="small" style={{ marginTop: 8, opacity: 0.7 }}>
+                            PDA: {it.pubkey.toBase58()}
                         </div>
                     </div>
                 ))}

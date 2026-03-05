@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
@@ -34,17 +35,11 @@ function PanelTabs({
   ];
 
   return (
-    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+    <div className="panel-tabs">
       {tabs.map((t) => (
         <button
           key={t.key}
-          className="roleBtn"
-          style={{
-            padding: "10px 14px",
-            opacity: disabled ? 0.6 : 1,
-            border: active === t.key ? "1px solid rgba(255,255,255,.28)" : undefined,
-            background: active === t.key ? "rgba(255,255,255,.06)" : undefined,
-          }}
+          className={`tab-btn${active === t.key ? " active" : ""}`}
           disabled={disabled}
           onClick={() => setActive(t.key)}
         >
@@ -114,19 +109,25 @@ export default function App() {
   }
 
   return (
-    <div className="container">
-      {/* Topbar */}
-      <div className="topbar">
-        <div className="brand">
-          <div className="logo" />
-          <div>
-            <div className="h1">TrueFlock</div>
-            <div className="sub">Permissioned halal poultry feed verification on Solana (Devnet)</div>
+    <div className="app-shell">
+      {/* Nav */}
+      <div className="app-nav">
+        <div className="app-nav-inner">
+          <div className="app-brand">
+            <div className="app-brand-logo">TF</div>
+            <div className="app-brand-text">
+              <div className="app-brand-name">TrueFlock</div>
+              <div className="app-brand-sub">Halal Feed Verification · Devnet</div>
+            </div>
+          </div>
+          <div className="app-nav-right">
+            <Link to="/" className="back-to-home">← Home</Link>
+            <WalletMultiButton />
           </div>
         </div>
-        <WalletMultiButton />
       </div>
 
+      <div className="container">
       {/* Tabs */}
       <PanelTabs active={activePanel} setActive={setActivePanel} disabled={false} />
 
@@ -364,7 +365,8 @@ export default function App() {
 
       {/* Small footer */}
       <div className="footer" style={{ marginTop: 16 }}>
-        Panel system is currently single-page (no routing). We can move each panel to its own URL later once all features are complete.
+        TrueFlock · Halal Feed Verification on Solana Devnet · Early-Stage Research Project
+      </div>
       </div>
     </div>
   );

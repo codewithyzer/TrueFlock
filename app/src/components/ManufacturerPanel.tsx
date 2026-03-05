@@ -45,9 +45,11 @@ export function ManufacturerPanel() {
                 <h3>Create Feed Batch</h3>
 
                 <input
+                    className="app-input"
                     placeholder="Batch ID"
                     value={batchId}
                     onChange={(e) => setBatchId(e.target.value)}
+                    style={{ marginBottom: 12 }}
                 />
 
                 <div style={{ marginTop: 10 }}>
@@ -55,22 +57,27 @@ export function ManufacturerPanel() {
 
                     {ingredients.items
                         .filter((x) => x.halalStatus === "Approved")
-                        .map((it) => (
-                            <div key={it.pubkey.toBase58()}>
-                                <label>
+                        .length === 0 && <div className="small">No approved ingredients available.</div>}
+
+                    <div style={{ display: "grid", gap: 8, marginBottom: 14 }}>
+                        {ingredients.items
+                            .filter((x) => x.halalStatus === "Approved")
+                            .map((it) => (
+                                <label key={it.pubkey.toBase58()} className="item-card" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                                     <input
                                         type="checkbox"
                                         checked={selected.has(it.pubkey.toBase58())}
                                         onChange={() => toggleIngredient(it.pubkey.toBase58())}
+                                        style={{ accentColor: "var(--green)" }}
                                     />
-                                    {it.name} (#{it.ingredientId})
+                                    <span style={{ fontWeight: 600, fontSize: 13 }}>{it.name} (#{it.ingredientId})</span>
                                 </label>
-                            </div>
-                        ))}
+                            ))}
+                    </div>
                 </div>
 
-                <button onClick={createBatch} disabled={batches.creating}>
-                    Create Batch
+                <button className="roleBtn" onClick={createBatch} disabled={batches.creating}>
+                    {batches.creating ? "Creating..." : "Create Batch"}
                 </button>
             </div>
 
@@ -78,15 +85,25 @@ export function ManufacturerPanel() {
             <div className="card">
                 <h3>My Batches</h3>
 
-                {batches.loading && <p>Loading...</p>}
+                {batches.loading && <div className="small">Loading...</div>}
 
-                {batches.items.map((b) => (
-                    <div key={b.pubkey.toBase58()}>
-                        <strong>Batch #{b.batchId}</strong>
-                        <p>Ingredients: {b.ingredientCount}</p>
-                        <p>Status: {b.certified ? "Certified" : "Pending"}</p>
-                    </div>
-                ))}
+                {!batches.loading && batches.items.length === 0 && (
+                    <div className="small">No batches yet.</div>
+                )}
+
+                <div style={{ display: "grid", gap: 10 }}>
+                    {batches.items.map((b) => (
+                        <div key={b.pubkey.toBase58()} className="item-card">
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                                <div style={{ fontWeight: 700, fontSize: 14 }}>Batch #{b.batchId}</div>
+                                <span className={`status-badge ${b.certified ? "approved" : "pending"}`}>
+                                    {b.certified ? "Certified" : "Pending"}
+                                </span>
+                            </div>
+                            <div className="small" style={{ marginTop: 6 }}>Ingredients: {b.ingredientCount}</div>
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     );

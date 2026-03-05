@@ -158,18 +158,10 @@ export function AdminPanel() {
             </p>
 
             <input
+                className="app-input"
                 value={walletStr}
                 onChange={(e) => setWalletStr(e.target.value)}
                 placeholder="Participant wallet address (Base58)"
-                style={{
-                    width: "100%",
-                    padding: "12px 12px",
-                    borderRadius: 14,
-                    border: "1px solid rgba(255,255,255,.12)",
-                    background: "rgba(255,255,255,.04)",
-                    color: "rgba(255,255,255,.92)",
-                    outline: "none",
-                }}
             />
 
             <div className="small" style={{ marginTop: 8 }}>
