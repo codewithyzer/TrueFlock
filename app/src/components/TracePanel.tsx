@@ -6,17 +6,32 @@ import {
     Clock,
     XCircle,
     Info,
+    Wheat,
+    Factory,
+    BadgeCheck,
+    AlertTriangle,
 } from "lucide-react";
 import { useTraceBatch } from "../solana/useTraceBatch";
+import { CopyAddress } from "./CopyAddress";
 
 export function TracePanel() {
     const [batchId, setBatchId] = useState("");
-    const { traceBatch, loading, result } = useTraceBatch();
+    const { traceBatch, loading, result, error } = useTraceBatch();
 
     async function handleTrace() {
         if (!batchId) return;
         await traceBatch(Number(batchId));
     }
+
+    const mfgWallet = result?.batch?.manufacturerWallet?.toBase58?.() ??
+        result?.batch?.manufacturer_wallet?.toBase58?.() ?? null;
+
+    const allApproved = result
+        ? result.ingredients.every((ing: any) => {
+            const key = Object.keys(ing.halalStatus ?? ing.halal_status)[0];
+            return key === "approved";
+        })
+        : false;
 
     return (
         <div className="card">
@@ -34,6 +49,7 @@ export function TracePanel() {
                     placeholder="Enter Batch ID to trace (e.g. 1)"
                     value={batchId}
                     onChange={(e) => setBatchId(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleTrace()}
                     style={{ flex: 1, minWidth: 120 }}
                 />
                 <button className="green-btn" onClick={handleTrace} disabled={loading || !batchId}>
@@ -49,7 +65,14 @@ export function TracePanel() {
                 </div>
             )}
 
-            {!loading && !result && (
+            {error && !loading && (
+                <div className="hint-box" style={{ marginTop: 10 }}>
+                    <AlertTriangle size={14} />
+                    <span>{error}</span>
+                </div>
+            )}
+
+            {!loading && !result && !error && (
                 <div className="hint-box">
                     <Info size={14} />
                     <span>Enter a Batch ID above and click <strong>Trace Batch</strong> to view the full supply chain record for that batch.</span>
@@ -60,70 +83,154 @@ export function TracePanel() {
                 <>
                     <div className="hr" />
 
-                    <h4>Batch Info</h4>
+                    {/* ── Timeline ── */}
+                    <div className="trace-timeline">
 
-                    <div className="kv">
-                        <div>Manufacturer</div>
-                        <div>{result.batch.manufacturerWallet?.toBase58?.() ??
-                            result.batch.manufacturer_wallet?.toBase58?.()}</div>
-                        <div>Ingredients</div>
-                        <div>{result.batch.ingredients.length}</div>
-                    </div>
+                        {/* Step 1: Manufacturer */}
+                        <div className="trace-step">
+                            <div className={`trace-step-dot ${result.manufacturerInfo ? "ok" : "warn"}`}>
+                                <Factory size={13} />
+                            </div>
+                            <div className="trace-step-content">
+                                <div className="trace-step-header">
+                                    <div className="trace-step-title">Feed Batch Manufacture</div>
+                                    <span className="trace-step-role">Manufacturer</span>
+                                </div>
+                                <div className="kv" style={{ marginTop: 8 }}>
+                                    <div>Batch ID</div>
+                                    <div>{(result.batch.batchId ?? result.batch.batch_id)?.toString()}</div>
+                                    <div>Batch PDA</div>
+                                    <div><CopyAddress address={result.batchPubkey} /></div>
+                                    <div>Manufacturer</div>
+                                    <div>{mfgWallet ? <CopyAddress address={mfgWallet} /> : "---"}</div>
+                                    {result.manufacturerInfo && (
+                                        <>
+                                            <div>Role Status</div>
+                                            <div>
+                                                <span className={`status-badge ${result.manufacturerInfo.approval === "Approved" ? "approved" : "pending"}`}>
+                                                    {result.manufacturerInfo.approval === "Approved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                                                    {result.manufacturerInfo.role} - {result.manufacturerInfo.approval}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
+                                    <div>Ingredients</div>
+                                    <div>{result.batch.ingredients.length}</div>
+                                </div>
+                            </div>
+                        </div>
 
-                    <div className="hr" />
-
-                    <h4>Ingredients ({result.ingredients.length})</h4>
-
-                    <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
-                        {result.ingredients.map((ing, i) => {
+                        {/* Step 2: Each Ingredient */}
+                        {result.ingredients.map((ing: any, i: number) => {
                             const statusKey = Object.keys(ing.halalStatus ?? ing.halal_status)[0];
                             const isApproved = statusKey === "approved";
                             const isPending = statusKey === "pending";
+                            const supplierWallet = ing.supplierWallet?.toBase58?.() ?? ing.supplier_wallet?.toBase58?.();
+                            const supplierInfo = result.supplierInfos[i];
+
                             return (
-                                <div key={i} className="item-card">
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                                        <div>
-                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{ing.name}</span>
-                                        </div>
-                                        <span className={`status-badge ${isApproved ? "approved" : isPending ? "pending" : "rejected"}`}>
-                                            {isApproved && <CheckCircle2 size={11} />}
-                                            {isPending && <Clock size={11} />}
-                                            {!isApproved && !isPending && <XCircle size={11} />}
-                                            {statusKey}
-                                        </span>
+                                <div className="trace-step" key={i}>
+                                    <div className={`trace-step-dot ${isApproved ? "ok" : isPending ? "warn" : "fail"}`}>
+                                        <Wheat size={13} />
                                     </div>
-                                    <div className="small" style={{ marginTop: 6 }}>
-                                        Supplier: {ing.supplierWallet?.toBase58?.() ??
-                                            ing.supplier_wallet?.toBase58?.()}
+                                    <div className="trace-step-content">
+                                        <div className="trace-step-header">
+                                            <div className="trace-step-title">{ing.name}</div>
+                                            <span className={`status-badge ${isApproved ? "approved" : isPending ? "pending" : "rejected"}`}>
+                                                {isApproved && <CheckCircle2 size={11} />}
+                                                {isPending && <Clock size={11} />}
+                                                {!isApproved && !isPending && <XCircle size={11} />}
+                                                {statusKey}
+                                            </span>
+                                        </div>
+                                        <div className="kv" style={{ marginTop: 8 }}>
+                                            <div>Supplier</div>
+                                            <div>{supplierWallet ? <CopyAddress address={supplierWallet} /> : "---"}</div>
+                                            {supplierInfo && (
+                                                <>
+                                                    <div>Role Status</div>
+                                                    <div>
+                                                        <span className={`status-badge ${supplierInfo.approval === "Approved" ? "approved" : "pending"}`}>
+                                                            {supplierInfo.approval === "Approved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                                                            {supplierInfo.role} - {supplierInfo.approval}
+                                                        </span>
+                                                    </div>
+                                                </>
+                                            )}
+                                            {ing.description && (
+                                                <>
+                                                    <div>Description</div>
+                                                    <div>{ing.description}</div>
+                                                </>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             );
                         })}
+
+                        {/* Step 3: Certificate */}
+                        <div className="trace-step">
+                            <div className={`trace-step-dot ${result.certificate ? "ok" : "warn"}`}>
+                                <BadgeCheck size={13} />
+                            </div>
+                            <div className="trace-step-content">
+                                <div className="trace-step-header">
+                                    <div className="trace-step-title">Halal Certification</div>
+                                    {result.certificate ? (
+                                        <span className="status-badge approved"><CheckCircle2 size={11} /> Certified</span>
+                                    ) : (
+                                        <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                                    )}
+                                </div>
+                                {result.certificate ? (
+                                    <div className="kv" style={{ marginTop: 8 }}>
+                                        <div>Certificate ID</div>
+                                        <div>{result.certificate.certificateId ?? result.certificate.certificate_id}</div>
+                                        <div>Certifier</div>
+                                        <div>
+                                            {(() => {
+                                                const cw = result.certificate.certifierWallet?.toBase58?.() ?? result.certificate.certifier_wallet?.toBase58?.();
+                                                return cw ? <CopyAddress address={cw} /> : "---";
+                                            })()}
+                                        </div>
+                                        {result.certifierInfo && (
+                                            <>
+                                                <div>Role Status</div>
+                                                <div>
+                                                    <span className={`status-badge ${result.certifierInfo.approval === "Approved" ? "approved" : "pending"}`}>
+                                                        {result.certifierInfo.approval === "Approved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                                                        {result.certifierInfo.role} - {result.certifierInfo.approval}
+                                                    </span>
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="hint-box" style={{ marginTop: 8 }}>
+                                        <Clock size={14} />
+                                        <span>This batch has not been certified yet.</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="hr" />
-
-                    <h4>Halal Certificate</h4>
-
-                    {result.certificate ? (
-                        <div className="item-card" style={{ marginTop: 8 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                                <span className="status-badge approved"><CheckCircle2 size={11} /> Halal</span>
-                            </div>
-                            <div className="kv" style={{ marginTop: 0 }}>
-                                <div>Certificate ID</div>
-                                <div>{result.certificate.certificateId}</div>
-                                <div>Certifier</div>
-                                <div>{result.certificate.certifierWallet?.toBase58?.() ??
-                                    result.certificate.certifier_wallet?.toBase58?.()}</div>
-                            </div>
+                    {/* ── Summary Stats ── */}
+                    <div className="trace-stats">
+                        <div>
+                            <div className="trace-stat-num">{result.ingredients.length}</div>
+                            <div className="trace-stat-label">Ingredients</div>
                         </div>
-                    ) : (
-                        <div className="hint-box" style={{ marginTop: 8 }}>
-                            <Clock size={14} />
-                            <span>This batch has not been certified yet. A Certifier must issue a halal certificate.</span>
+                        <div>
+                            <div className="trace-stat-num">{allApproved && result.certificate ? "100%" : allApproved ? "Partial" : "No"}</div>
+                            <div className="trace-stat-label">Halal Compliant</div>
                         </div>
-                    )}
+                        <div>
+                            <div className="trace-stat-num">{2 + result.ingredients.length + (result.certificate ? 1 : 0)}</div>
+                            <div className="trace-stat-label">Chain Events</div>
+                        </div>
+                    </div>
                 </>
             )}
         </div>

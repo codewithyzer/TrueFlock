@@ -10,10 +10,13 @@ import {
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
+import { useToast } from "./Toast";
+import { CopyAddress } from "./CopyAddress";
 
 export function SupplierPanel() {
     const participant = useParticipant();
     const ingredients = useIngredients();
+    const { toast } = useToast();
 
     const isSupplierApproved = useMemo(() => {
         return participant.exists && participant.role === "Supplier" && participant.approval === "Approved";
@@ -24,25 +27,31 @@ export function SupplierPanel() {
     const [description, setDescription] = useState("");
 
     async function onCreate() {
-        if (!isSupplierApproved) return alert("You must be an Approved Supplier.");
+        if (!isSupplierApproved) return toast("error", "Access denied", "You must be an Approved Supplier.");
         const idNum = Number(ingredientId);
 
         if (!Number.isFinite(idNum) || idNum <= 0 || !Number.isInteger(idNum)) {
-            return alert("Ingredient ID must be a positive whole number (u64).");
+            return toast("error", "Invalid ID", "Ingredient ID must be a positive whole number.");
         }
-        if (!name.trim()) return alert("Name is required.");
-        if (!description.trim()) return alert("Description is required.");
+        if (!name.trim()) return toast("error", "Missing field", "Name is required.");
+        if (!description.trim()) return toast("error", "Missing field", "Description is required.");
 
         try {
             const res = await ingredients.createIngredient(idNum, name.trim(), description.trim());
-            alert(`Ingredient created!\nTx: ${res.tx}\nIngredient PDA: ${res.ingredientPda.toBase58()}`);
+            toast("success", "Ingredient created", `Tx: ${res.tx.slice(0, 20)}...`);
 
             setIngredientId("");
             setName("");
             setDescription("");
         } catch (e: any) {
             console.error(e);
-            alert(e?.message ?? "Failed to create ingredient");
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await ingredients.refresh();
+            } else {
+                toast("error", "Failed to create ingredient", msg);
+            }
         }
     }
 
@@ -60,7 +69,7 @@ export function SupplierPanel() {
 
                 <div className="kv">
                     <div>Supplier PDA</div>
-                    <div>{ingredients.supplierParticipantPda ? ingredients.supplierParticipantPda.toBase58() : "---"}</div>
+                    <div>{ingredients.supplierParticipantPda ? <CopyAddress address={ingredients.supplierParticipantPda.toBase58()} /> : "---"}</div>
                     <div>Access</div>
                     <div>
                         {isSupplierApproved
@@ -173,8 +182,8 @@ export function SupplierPanel() {
                                 {it.description}
                             </div>
 
-                            <div className="small" style={{ marginTop: 8, opacity: 0.6 }}>
-                                PDA: {it.pubkey.toBase58()}
+                            <div style={{ marginTop: 8 }}>
+                                <CopyAddress address={it.pubkey.toBase58()} label="PDA" />
                             </div>
                         </div>
                     ))}

@@ -11,6 +11,8 @@ import { useIngredients } from "../solana/useIngredients";
 import { useVerifyIngredient } from "../solana/useVerifyIngredient";
 import { useAllBatches } from "../solana/useAllBatches";
 import { useIssueCertificate } from "../solana/useIssueCertificate";
+import { useToast } from "./Toast";
+import { CopyAddress } from "./CopyAddress";
 
 export function CertifierPanel() {
     const { items, loading, refresh } = useIngredients({
@@ -20,6 +22,7 @@ export function CertifierPanel() {
     const { verifyIngredient } = useVerifyIngredient();
     const { items: batches, refresh: refreshBatches } = useAllBatches();
     const { issueCertificate } = useIssueCertificate();
+    const { toast } = useToast();
 
     const [working, setWorking] = useState(false);
     const [certificateId, setCertificateId] = useState("");
@@ -29,9 +32,17 @@ export function CertifierPanel() {
 
         try {
             await verifyIngredient(pubkey, true);
+            toast("success", "Ingredient approved", "Halal status set to Approved.");
             await refresh();
-        } catch (e) {
+        } catch (e: any) {
             console.error(e);
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await refresh();
+            } else {
+                toast("error", "Verification failed", msg);
+            }
         }
 
         setWorking(false);
@@ -42,9 +53,17 @@ export function CertifierPanel() {
 
         try {
             await verifyIngredient(pubkey, false);
+            toast("success", "Ingredient rejected", "Halal status set to Rejected.");
             await refresh();
-        } catch (e) {
+        } catch (e: any) {
             console.error(e);
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await refresh();
+            } else {
+                toast("error", "Rejection failed", msg);
+            }
         }
 
         setWorking(false);
@@ -52,19 +71,25 @@ export function CertifierPanel() {
 
     async function certify(batchPubkey: any) {
         if (!certificateId) {
-            alert("Enter certificate ID");
-            return;
+            return toast("error", "Missing field", "Enter a certificate ID.");
         }
 
         setWorking(true);
 
         try {
             await issueCertificate(batchPubkey, certificateId);
+            toast("success", "Batch certified", `Certificate ${certificateId} issued on-chain.`);
             await refreshBatches();
             setCertificateId("");
-        } catch (e) {
+        } catch (e: any) {
             console.error(e);
-            alert("Certificate failed");
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await refreshBatches();
+            } else {
+                toast("error", "Certification failed", msg);
+            }
         }
 
         setWorking(false);
@@ -103,6 +128,7 @@ export function CertifierPanel() {
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
                                 <div>
                                     <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{item.name}</div>
+                                    <div style={{ marginTop: 4 }}><CopyAddress address={item.pubkey.toBase58()} label="PDA" /></div>
                                 </div>
                                 <span className="status-badge pending"><Clock size={11} /> Pending</span>
                             </div>
@@ -167,6 +193,7 @@ export function CertifierPanel() {
                             <div>
                                 <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
                                 <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
+                                <div style={{ marginTop: 4 }}><CopyAddress address={batch.pubkey.toBase58()} label="PDA" /></div>
                             </div>
                             <button
                                 className="green-btn"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 
 export type BatchRow = {
@@ -10,6 +11,7 @@ export type BatchRow = {
 };
 
 export function useAllBatches() {
+  const { publicKey } = useWallet();
   const program = useProgram();
 
   const [loading, setLoading] = useState(false);
@@ -44,8 +46,12 @@ export function useAllBatches() {
   }, [program]);
 
   useEffect(() => {
+    if (!publicKey) {
+      setItems([]);
+      return;
+    }
     refresh();
-  }, [refresh]);
+  }, [refresh, publicKey]);
 
   return {
     items,

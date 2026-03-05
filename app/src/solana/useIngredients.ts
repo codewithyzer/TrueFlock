@@ -90,8 +90,13 @@ export function useIngredients(options?: {
   }, [program, publicKey, options]);
 
   useEffect(() => {
+    if (!publicKey) {
+      setItems([]);
+      setError(null);
+      return;
+    }
     refresh();
-  }, [refresh]);
+  }, [refresh, publicKey]);
 
   const createIngredient = useCallback(
     async (ingredientIdNum: number, name: string, description: string) => {

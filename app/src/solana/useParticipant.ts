@@ -63,9 +63,16 @@ export function useParticipant() {
   }
 
   useEffect(() => {
+    if (!publicKey) {
+      setExists(false);
+      setRole("Unknown");
+      setApproval("Unknown");
+      setError(null);
+      return;
+    }
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [program, pda?.toBase58()]);
+  }, [program, pda?.toBase58(), publicKey?.toBase58()]);
 
   return { pda, loading, exists, role, approval, error, refresh };
 }

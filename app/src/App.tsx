@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { PublicKey, SystemProgram } from "@solana/web3.js";
+import { SystemProgram } from "@solana/web3.js";
 import {
   LayoutDashboard,
   UserPlus,
@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Wallet,
   RefreshCw,
-  ArrowLeft,
   CircleDot,
   Lock,
   ArrowRight,
@@ -26,6 +25,8 @@ import {
 
 import { useProgram } from "./solana/useProgram";
 import { useParticipant } from "./solana/useParticipant";
+import { useToast } from "./components/Toast";
+import { CopyAddress } from "./components/CopyAddress";
 
 import { AdminPanel } from "./components/AdminPanel";
 import { SupplierPanel } from "./components/SupplierPanel";
@@ -54,11 +55,38 @@ function PanelTabs({
     { key: "admin", label: "Admin", icon: <ShieldCheck size={14} /> },
   ];
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [slider, setSlider] = useState({ left: 0, width: 0 });
+
+  const updateSlider = useCallback(() => {
+    const container = containerRef.current;
+    const btn = btnRefs.current.get(active);
+    if (!container || !btn) return;
+    const cr = container.getBoundingClientRect();
+    const br = btn.getBoundingClientRect();
+    setSlider({ left: br.left - cr.left, width: br.width });
+  }, [active]);
+
+  useLayoutEffect(() => {
+    updateSlider();
+  }, [updateSlider]);
+
+  useEffect(() => {
+    window.addEventListener("resize", updateSlider);
+    return () => window.removeEventListener("resize", updateSlider);
+  }, [updateSlider]);
+
   return (
-    <div className="panel-tabs">
+    <div className="panel-tabs" ref={containerRef}>
+      <div
+        className="tab-slider"
+        style={{ left: slider.left, width: slider.width }}
+      />
       {tabs.map((t) => (
         <button
           key={t.key}
+          ref={(el) => { if (el) btnRefs.current.set(t.key, el); }}
           className={`tab-btn${active === t.key ? " active" : ""}`}
           disabled={disabled}
           onClick={() => setActive(t.key)}
@@ -74,11 +102,19 @@ function PanelTabs({
 export default function App() {
   const { publicKey } = useWallet();
   const program = useProgram();
+  const { toast } = useToast();
 
   const participant = useParticipant();
   const [loading, setLoading] = useState(false);
 
   const [activePanel, setActivePanel] = useState<PanelKey>("overview");
+
+  // Reset to overview when wallet disconnects
+  useEffect(() => {
+    if (!publicKey) {
+      setActivePanel("overview");
+    }
+  }, [publicKey]);
 
   const roleGate = useMemo(() => {
     const role = participant.exists ? participant.role : null;
@@ -98,11 +134,6 @@ export default function App() {
     try {
       setLoading(true);
 
-      const [participantPda] = PublicKey.findProgramAddressSync(
-        [Buffer.from("participant"), publicKey.toBuffer()],
-        program.programId
-      );
-
       const roleArg =
         role === "supplier"
           ? { supplier: {} }
@@ -118,12 +149,19 @@ export default function App() {
         })
         .rpc();
 
-      alert(`Applied as ${role}. Tx: ${tx}\nParticipant PDA: ${participantPda.toBase58()}`);
+      toast("success", `Applied as ${role}`, `Tx: ${tx.slice(0, 20)}...`);
       await participant.refresh();
       setActivePanel("overview");
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Error applying role. Check console for details.");
+      // Check if the error is actually a successful tx that failed confirmation
+      const msg = err?.message ?? "";
+      if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+        toast("info", "Transaction sent", "Tx sent but confirmation timed out. Refreshing status...");
+        await participant.refresh();
+      } else {
+        toast("error", "Failed to apply role", msg || "Check console for details.");
+      }
     } finally {
       setLoading(false);
     }
@@ -131,20 +169,18 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {/* Background (matches landing page) */}
+      <div className="app-bg-canvas" />
+      <div className="app-grain" />
+
       {/* Nav */}
       <div className="app-nav">
         <div className="app-nav-inner">
-          <div className="app-brand">
+          <Link to="/" className="app-brand">
             <div className="app-brand-logo">TF</div>
-            <div className="app-brand-text">
-              <div className="app-brand-name">TrueFlock</div>
-            </div>
-          </div>
+            TrueFlock
+          </Link>
           <div className="app-nav-right">
-            <Link to="/" className="back-to-home">
-              <ArrowLeft size={13} />
-              Home
-            </Link>
             <WalletMultiButton />
           </div>
         </div>
@@ -179,7 +215,7 @@ export default function App() {
                 <div>Network</div>
                 <div>Solana Devnet</div>
                 <div>Address</div>
-                <div>{publicKey ? publicKey.toBase58() : "---"}</div>
+                <div>{publicKey ? <CopyAddress address={publicKey.toBase58()} truncate={false} /> : "---"}</div>
               </div>
 
               {!publicKey && (
@@ -204,7 +240,7 @@ export default function App() {
 
               <div className="kv">
                 <div>Participant PDA</div>
-                <div>{participant.pda ? participant.pda.toBase58() : "---"}</div>
+                <div>{participant.pda ? <CopyAddress address={participant.pda.toBase58()} /> : "---"}</div>
 
                 <div>Registered</div>
                 <div>{participant.exists ? "Yes" : "No"}</div>
@@ -286,7 +322,7 @@ export default function App() {
 
               <div className="kv">
                 <div>Program ID</div>
-                <div>{program ? program.programId.toBase58() : "---"}</div>
+                <div>{program ? <CopyAddress address={program.programId.toBase58()} /> : "---"}</div>
                 <div>Framework</div>
                 <div>Anchor (Rust)</div>
                 <div>Approved</div>

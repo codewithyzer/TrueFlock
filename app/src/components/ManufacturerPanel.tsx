@@ -9,10 +9,13 @@ import {
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useBatches } from "../solana/useBatches";
+import { useToast } from "./Toast";
+import { CopyAddress } from "./CopyAddress";
 
 export function ManufacturerPanel() {
     const ingredients = useIngredients();
     const batches = useBatches();
+    const { toast } = useToast();
 
     const [batchId, setBatchId] = useState("");
     const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -25,23 +28,28 @@ export function ManufacturerPanel() {
     }
 
     async function createBatch() {
-        if (!batchId) return alert("Enter batch ID");
+        if (!batchId) return toast("error", "Missing field", "Enter a batch ID.");
 
         const keys = [...selected].map((x) => new PublicKey(x));
 
         if (keys.length === 0) {
-            alert("Select at least one ingredient");
-            return;
+            return toast("error", "No ingredients", "Select at least one ingredient.");
         }
 
         try {
             const res = await batches.createBatch(Number(batchId), keys);
-            alert(`Batch created!\nTx: ${res.tx}`);
+            toast("success", "Batch created", `Tx: ${res.tx.slice(0, 20)}...`);
             setBatchId("");
             setSelected(new Set());
-        } catch (err) {
+        } catch (err: any) {
             console.error(err);
-            alert("Failed to create batch");
+            const msg = err?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await batches.refresh();
+            } else {
+                toast("error", "Failed to create batch", msg);
+            }
         }
     }
 
@@ -138,6 +146,9 @@ export function ManufacturerPanel() {
                                 </span>
                             </div>
                             <div className="small" style={{ marginTop: 6 }}>Ingredients: {b.ingredientCount}</div>
+                            <div style={{ marginTop: 6 }}>
+                                <CopyAddress address={b.pubkey.toBase58()} label="PDA" />
+                            </div>
                         </div>
                     ))}
                 </div>

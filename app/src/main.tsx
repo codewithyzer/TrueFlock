@@ -10,6 +10,7 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 
 import LandingPage from "./components/LandingPage";
 import App from "./App";
+import { ToastProvider } from "./components/Toast";
 import './styles.css'
 
 const endpoint = "https://api.devnet.solana.com";
@@ -21,10 +22,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <ConnectionProvider endpoint={endpoint}>
         <WalletProvider wallets={wallets} autoConnect>
           <WalletModalProvider>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/app" element={<App />} />
-            </Routes>
+            <ToastProvider>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/app" element={<App />} />
+              </Routes>
+            </ToastProvider>
           </WalletModalProvider>
         </WalletProvider>
       </ConnectionProvider>

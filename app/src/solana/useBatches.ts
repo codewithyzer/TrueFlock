@@ -74,8 +74,13 @@ export function useBatches() {
   }, [program, publicKey]);
 
   useEffect(() => {
+    if (!publicKey) {
+      setItems([]);
+      setError(null);
+      return;
+    }
     refresh();
-  }, [refresh]);
+  }, [refresh, publicKey]);
 
   const createBatch = useCallback(
     async (batchIdNum: number, ingredientKeys: PublicKey[]) => {

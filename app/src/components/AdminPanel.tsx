@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import {
     RefreshCw,
@@ -8,16 +8,73 @@ import {
     UserX,
     Zap,
     Info,
+    Loader2,
+    Clock,
 } from "lucide-react";
 import { useProgram } from "../solana/useProgram";
 import { useAuthority } from "../solana/useAuthority";
+import { useToast } from "./Toast";
+import { CopyAddress } from "./CopyAddress";
+
+type PendingParticipant = {
+    pubkey: string;
+    wallet: string;
+    role: string;
+    approval: string;
+};
+
+function parseRoleName(roleObj: any): string {
+    if (!roleObj) return "Unknown";
+    if ("supplier" in roleObj || "Supplier" in roleObj) return "Supplier";
+    if ("manufacturer" in roleObj || "Manufacturer" in roleObj) return "Manufacturer";
+    if ("certifier" in roleObj || "Certifier" in roleObj) return "Certifier";
+    return "Unknown";
+}
+
+function parseApprovalName(statusObj: any): string {
+    if (!statusObj) return "Unknown";
+    if ("pending" in statusObj || "Pending" in statusObj) return "Pending";
+    if ("approved" in statusObj || "Approved" in statusObj) return "Approved";
+    if ("rejected" in statusObj || "Rejected" in statusObj) return "Rejected";
+    return "Unknown";
+}
 
 export function AdminPanel() {
     const program = useProgram();
     const authority = useAuthority();
+    const { toast } = useToast();
 
     const [walletStr, setWalletStr] = useState("");
     const [busy, setBusy] = useState(false);
+
+    const [pendingList, setPendingList] = useState<PendingParticipant[]>([]);
+    const [pendingLoading, setPendingLoading] = useState(false);
+
+    const fetchPending = useCallback(async () => {
+        if (!program) return;
+        setPendingLoading(true);
+        try {
+            const all = await (program.account as any)["participant"].all();
+            const rows: PendingParticipant[] = all
+                .map((x: any) => {
+                    const acc = x.account;
+                    const approval = parseApprovalName(acc.approvalStatus ?? acc.approval_status);
+                    const role = parseRoleName(acc.role);
+                    const wallet = (acc.wallet ?? acc.participantWallet ?? acc.participant_wallet)?.toBase58?.() ?? "---";
+                    return { pubkey: x.publicKey.toBase58(), wallet, role, approval };
+                })
+                .filter((r: PendingParticipant) => r.approval === "Pending");
+            setPendingList(rows);
+        } catch (e) {
+            console.error("Failed to fetch participants", e);
+        } finally {
+            setPendingLoading(false);
+        }
+    }, [program]);
+
+    useEffect(() => {
+        fetchPending();
+    }, [fetchPending]);
 
     const authorityNotInitialized = useMemo(() => {
         return !!authority.error && authority.error.toLowerCase().includes("account does not exist");
@@ -40,7 +97,7 @@ export function AdminPanel() {
     }, [program, parsedWallet]);
 
     async function initializeAuthority() {
-        if (!program) return alert("Connect wallet first.");
+        if (!program) return toast("error", "No wallet", "Connect wallet first.");
 
         try {
             setBusy(true);
@@ -54,21 +111,46 @@ export function AdminPanel() {
                 })
                 .rpc();
 
-            alert(`Authority initialized!\nTx: ${tx}`);
+            toast("success", "Authority initialized", `Tx: ${tx.slice(0, 20)}...`);
             await authority.refresh();
         } catch (e: any) {
             console.error(e);
-            alert(e?.message ?? "Initialization failed");
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await authority.refresh();
+            } else {
+                toast("error", "Initialization failed", msg);
+            }
         } finally {
             setBusy(false);
         }
     }
 
-    async function approveParticipant(approved: boolean) {
-        if (!program) return alert("Program not ready.");
-        if (authorityNotInitialized) return alert("Authority is not initialized yet. Initialize it first.");
-        if (!authority.isAuthority) return alert("You are not the Authority wallet.");
-        if (!parsedWallet || !participantPda) return alert("Enter a valid participant wallet address.");
+    async function approveParticipant(approved: boolean, directWallet?: string) {
+        if (!program) return toast("error", "Not ready", "Program not ready.");
+        if (authorityNotInitialized) return toast("error", "Not initialized", "Authority is not initialized yet.");
+        if (!authority.isAuthority) return toast("error", "Access denied", "You are not the Authority wallet.");
+
+        let targetWallet: PublicKey | null = null;
+        let targetPda: PublicKey | null = null;
+
+        if (directWallet) {
+            try {
+                targetWallet = new PublicKey(directWallet);
+                targetPda = PublicKey.findProgramAddressSync(
+                    [Buffer.from("participant"), targetWallet.toBuffer()],
+                    program.programId
+                )[0];
+            } catch {
+                return toast("error", "Invalid address", "Could not parse wallet address.");
+            }
+        } else {
+            targetWallet = parsedWallet;
+            targetPda = participantPda;
+        }
+
+        if (!targetWallet || !targetPda) return toast("error", "Invalid address", "Enter a valid participant wallet address.");
 
         try {
             setBusy(true);
@@ -76,15 +158,22 @@ export function AdminPanel() {
             const tx = await program.methods
                 .approveParticipant(approved)
                 .accounts({
-                    participant: participantPda,
+                    participant: targetPda,
                     approver: (program.provider as any).wallet.publicKey,
                 })
                 .rpc();
 
-            alert(`${approved ? "Approved" : "Rejected"} participant.\nTx: ${tx}`);
+            toast("success", `Participant ${approved ? "approved" : "rejected"}`, `Tx: ${tx.slice(0, 20)}...`);
+            fetchPending();
         } catch (e: any) {
             console.error(e);
-            alert(e?.message ?? "Failed to update participant");
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Try refreshing.");
+                fetchPending();
+            } else {
+                toast("error", "Failed to update participant", msg);
+            }
         } finally {
             setBusy(false);
         }
@@ -104,7 +193,7 @@ export function AdminPanel() {
 
                 <div className="kv">
                     <div>Authority PDA</div>
-                    <div>{authority.pda.toBase58()}</div>
+                    <div><CopyAddress address={authority.pda.toBase58()} /></div>
 
                     <div>Authority Wallet</div>
                     <div>
@@ -113,7 +202,7 @@ export function AdminPanel() {
                             : authorityNotInitialized
                                 ? "Not initialized"
                                 : authority.authorityPubkey
-                                    ? authority.authorityPubkey.toBase58()
+                                    ? <CopyAddress address={authority.authorityPubkey.toBase58()} />
                                     : "---"}
                     </div>
 
@@ -181,7 +270,7 @@ export function AdminPanel() {
 
                 <div className="kv" style={{ marginTop: 10 }}>
                     <div>Derived PDA</div>
-                    <div>{participantPda ? participantPda.toBase58() : "---"}</div>
+                    <div>{participantPda ? <CopyAddress address={participantPda.toBase58()} /> : "---"}</div>
                 </div>
 
                 <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
@@ -223,6 +312,72 @@ export function AdminPanel() {
                     <div className="hint-box">
                         <Info size={14} />
                         <span>Connect the wallet that initialized the Authority to approve or reject participants.</span>
+                    </div>
+                )}
+            </div>
+
+            {/* Pending Role Approvals */}
+            <div className="card" style={{ gridColumn: "1 / -1" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                    <h2 className="section-heading">Pending Role Applications</h2>
+                    <button className="green-btn" disabled={pendingLoading} onClick={fetchPending} style={{ padding: "6px 12px", fontSize: 12 }}>
+                        <RefreshCw size={12} />
+                        Refresh
+                    </button>
+                </div>
+                <p className="section-sub">
+                    Participants who have applied for a supply chain role and are awaiting approval.
+                </p>
+
+                <div className="hr" />
+
+                {pendingLoading && (
+                    <div className="small" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Loader2 size={13} className="spin" /> Loading pending participants...
+                    </div>
+                )}
+
+                {!pendingLoading && pendingList.length === 0 && (
+                    <div className="hint-box">
+                        <Info size={14} />
+                        <span>No pending role applications at this time.</span>
+                    </div>
+                )}
+
+                {!pendingLoading && pendingList.length > 0 && (
+                    <div style={{ display: "grid", gap: 10 }}>
+                        {pendingList.map((p) => (
+                            <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                                <div style={{ flex: 1, minWidth: 200 }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{p.role}</span>
+                                        <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                                    </div>
+                                    <div style={{ marginBottom: 4 }}>
+                                        <CopyAddress address={p.wallet} label="Wallet" />
+                                    </div>
+                                    <CopyAddress address={p.pubkey} label="PDA" />
+                                </div>
+                                <div style={{ display: "flex", gap: 8 }}>
+                                    <button
+                                        className="green-btn"
+                                        disabled={busy || !authority.isAuthority}
+                                        onClick={() => approveParticipant(true, p.wallet)}
+                                        style={{ padding: "6px 14px", fontSize: 12 }}
+                                    >
+                                        <UserCheck size={13} /> Approve
+                                    </button>
+                                    <button
+                                        className="roleBtn"
+                                        style={{ width: "auto", padding: "6px 14px", fontSize: 12 }}
+                                        disabled={busy || !authority.isAuthority}
+                                        onClick={() => approveParticipant(false, p.wallet)}
+                                    >
+                                        <UserX size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Reject
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 )}
             </div>

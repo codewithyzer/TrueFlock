@@ -34,9 +34,13 @@ export function useAuthority() {
   }
 
   useEffect(() => {
+    if (!publicKey) {
+      setError(null);
+      return;
+    }
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [program]);
+  }, [program, publicKey?.toBase58()]);
 
   return { pda, authorityPubkey, isAuthority, loading, error, refresh };
 }
