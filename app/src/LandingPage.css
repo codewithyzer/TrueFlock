@@ -1,7 +1,11 @@
 /* ─── LANDING PAGE STYLES ─── */
 
+html {
+  scroll-behavior: smooth;
+}
+
 .landing-page {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   line-height: 1.7;
@@ -22,8 +26,8 @@
 .landing-page h3,
 .landing-page h4,
 .landing-page h5 {
-  font-family: "Inter", sans-serif;
-  line-height: 1.2;
+  font-family: var(--font-display);
+  line-height: 1.15;
 }
 
 /* ─── BACKGROUND ─── */
@@ -93,31 +97,36 @@
 
 .landing-page section {
   padding: 120px 0;
+  scroll-margin-top: 80px;
 }
 
 /* ─── NAV ─── */
 .landing-page nav {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 100;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  background: rgba(10, 13, 18, 0.75);
+  background: rgba(10, 13, 18, 0.8);
   border-bottom: 1px solid var(--border);
 }
 .nav-inner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 0;
+  padding: 0;
+  height: 72px;
 }
 .landing-page .lp-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 18px;
+  letter-spacing: -0.3px;
   text-decoration: none;
   color: var(--text);
 }
@@ -139,35 +148,66 @@
   gap: 30px;
   align-items: center;
 }
-.nav-links a {
-  text-decoration: none;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-.nav-links a:hover {
-  color: var(--text);
-}
-.connect-btn {
-  background: var(--green);
-  border: none;
-  padding: 9px 18px;
-  border-radius: 8px;
-  font-weight: 600;
-  color: #0a0d12;
-  cursor: pointer;
+.landing-page .nav-links a {
+  text-decoration: none !important;
+  color: rgba(255,255,255,0.55);
   font-size: 13px;
-  font-family: "Inter", sans-serif;
-  transition: opacity 0.2s;
+  font-weight: 500;
+  font-family: var(--font-body);
+  letter-spacing: 0.1px;
+  transition: color 0.25s ease;
+  position: relative;
+  display: inline-block;
+  padding-bottom: 4px;
 }
-.connect-btn:hover {
-  opacity: 0.85;
+.landing-page .nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--green);
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+.landing-page .nav-links a:hover {
+  color: #fff;
+}
+.landing-page .nav-links a:hover::after {
+  width: 100%;
+}
+/* Wallet button inside landing nav */
+.nav-links .wallet-adapter-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 150px !important;
+  height: 38px !important;
+  justify-content: center !important;
+  background: var(--surface2, #171c28) !important;
+  border: 1px solid rgba(255,255,255,0.10) !important;
+  color: var(--text, #e8eaf0) !important;
+  padding: 0 18px !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  font-family: var(--font-body) !important;
+  transition: border-color 0.2s, background 0.2s !important;
+}
+.nav-links .wallet-adapter-button img,
+.nav-links .wallet-adapter-button-start-icon {
+  width: 20px !important;
+  height: 20px !important;
+}
+.nav-links .wallet-adapter-button:hover {
+  background: rgba(255,255,255,0.08) !important;
+  border-color: rgba(255,255,255,0.20) !important;
 }
 
 /* ─── HERO ─── */
 .hero-section {
-  padding: 160px 0 120px;
+  padding: 220px 0 120px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 60px;
@@ -195,20 +235,21 @@
 }
 
 .hero-section h1 {
-  font-size: 54px;
+  font-size: 56px;
   font-weight: 800;
   margin-bottom: 22px;
-  letter-spacing: -1px;
-  line-height: 1.1;
+  letter-spacing: -1.5px;
+  line-height: 1.08;
 }
 .hero-section h1 span {
   color: var(--green);
 }
 .hero-section p {
   color: var(--muted);
-  font-size: 17px;
+  font-size: 16px;
   margin-bottom: 36px;
   max-width: 480px;
+  line-height: 1.7;
 }
 
 .cta-row {
@@ -221,11 +262,12 @@
   border: none;
   padding: 14px 26px;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   color: #0a0d12;
-  font-size: 15px;
-  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-family: var(--font-body);
+  letter-spacing: 0.1px;
   transition:
     transform 0.2s,
     box-shadow 0.2s;
@@ -241,8 +283,9 @@
   border-radius: 10px;
   color: var(--text);
   cursor: pointer;
-  font-size: 15px;
-  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-family: var(--font-body);
+  letter-spacing: 0.1px;
   transition: border-color 0.2s;
 }
 .secondary-btn:hover {
@@ -313,8 +356,10 @@
   color: var(--green);
 }
 .trace-label {
+  font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.1px;
 }
 .trace-sub {
   font-size: 11px;
@@ -352,10 +397,11 @@
   text-align: center;
 }
 .stat-num {
-  font-family: "Inter", sans-serif;
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 24px;
   font-weight: 800;
   color: var(--green);
+  letter-spacing: -0.5px;
 }
 .stat-label {
   font-size: 11px;
@@ -383,37 +429,43 @@
   border-right: none;
 }
 .stat-block .num {
-  font-family: "Inter", sans-serif;
-  font-size: 40px;
+  font-family: var(--font-display);
+  font-size: 42px;
   font-weight: 800;
   color: var(--green);
+  letter-spacing: -1px;
   display: block;
 }
 .stat-block .lbl {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+  font-family: var(--font-body);
+  margin-top: 4px;
 }
 
 /* ─── SECTION COMMON ─── */
 .section-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--green);
   margin-bottom: 12px;
+  font-family: var(--font-body);
 }
 .section-title h2 {
-  font-size: 38px;
+  font-size: 40px;
   font-weight: 800;
   margin-bottom: 14px;
-  letter-spacing: -0.5px;
+  letter-spacing: -1px;
 }
 .section-title p {
   color: var(--muted);
-  font-size: 17px;
+  font-size: 16px;
   max-width: 560px;
   margin: auto;
+  line-height: 1.7;
+  font-family: var(--font-body);
 }
 .section-title {
   text-align: center;
@@ -449,7 +501,7 @@
   z-index: 1;
 }
 .step-num {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 800;
   color: var(--green);
@@ -479,14 +531,16 @@
   color: var(--green);
 }
 .workflow-step h3 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   margin-bottom: 8px;
+  letter-spacing: -0.2px;
 }
 .workflow-step p {
   font-size: 13px;
   color: var(--muted);
-  line-height: 1.6;
+  line-height: 1.65;
+  font-family: var(--font-body);
 }
 
 /* ─── FEATURES ─── */
@@ -529,14 +583,16 @@
   color: var(--green);
 }
 .feature-card h3 {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
   margin-bottom: 10px;
+  letter-spacing: -0.3px;
 }
 .feature-card p {
   font-size: 14px;
   color: var(--muted);
   line-height: 1.7;
+  font-family: var(--font-body);
 }
 
 .feature-tags {
@@ -604,16 +660,17 @@
   text-align: left;
 }
 .tech-text h2 {
-  font-size: 36px;
+  font-size: 38px;
   font-weight: 800;
   margin-bottom: 18px;
-  letter-spacing: -0.5px;
+  letter-spacing: -1px;
 }
 .tech-text p {
   color: var(--muted);
-  font-size: 16px;
+  font-size: 15px;
   margin-bottom: 28px;
-  line-height: 1.8;
+  line-height: 1.75;
+  font-family: var(--font-body);
 }
 .tech-list {
   list-style: none;
@@ -627,6 +684,8 @@
   gap: 12px;
   font-size: 14px;
   color: var(--muted);
+  font-family: var(--font-body);
+  line-height: 1.65;
 }
 .tech-list li::before {
   content: "";
@@ -675,9 +734,10 @@
   color: var(--green);
 }
 .stack-name {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 15px;
+  letter-spacing: -0.2px;
 }
 .stack-desc {
   font-size: 12px;
@@ -726,15 +786,17 @@
   color: var(--green);
 }
 .role-card h3 {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
   margin-bottom: 10px;
+  letter-spacing: -0.3px;
 }
 .role-card p {
   font-size: 14px;
   color: var(--muted);
   line-height: 1.7;
   margin-bottom: 16px;
+  font-family: var(--font-body);
 }
 .role-features {
   list-style: none;
@@ -749,6 +811,7 @@
   gap: 8px;
   font-size: 13px;
   color: var(--muted);
+  font-family: var(--font-body);
 }
 .role-features li::before {
   content: "\2713";
@@ -771,14 +834,16 @@
   padding: 26px;
 }
 .faq-item h4 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   margin-bottom: 10px;
+  letter-spacing: -0.2px;
 }
 .faq-item p {
   font-size: 14px;
   color: var(--muted);
   line-height: 1.7;
+  font-family: var(--font-body);
 }
 
 /* ─── CTA ─── */
@@ -790,18 +855,20 @@
   padding: 130px 0;
 }
 .cta-section h2 {
-  font-size: 46px;
+  font-size: 48px;
   font-weight: 800;
   margin-bottom: 18px;
-  letter-spacing: -1px;
+  letter-spacing: -1.5px;
 }
 .cta-section h2 span {
   color: var(--green);
 }
 .cta-section p {
   color: var(--muted);
-  font-size: 17px;
+  font-size: 16px;
   margin-bottom: 36px;
+  font-family: var(--font-body);
+  line-height: 1.7;
 }
 .cta-row-center {
   display: flex;
@@ -815,8 +882,9 @@
   border-radius: 10px;
   color: var(--text);
   cursor: pointer;
-  font-size: 15px;
-  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-family: var(--font-body);
+  letter-spacing: 0.1px;
   transition: border-color 0.2s;
 }
 .outline-btn:hover {
@@ -844,10 +912,10 @@
   max-width: 280px;
 }
 .landing-page footer h5 {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 13px;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   margin-bottom: 16px;
 }
 .footer-links {
@@ -860,7 +928,8 @@
 .footer-links a {
   text-decoration: none;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+  font-family: var(--font-body);
   transition: color 0.2s;
 }
 .footer-links a:hover {

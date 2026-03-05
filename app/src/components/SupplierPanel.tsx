@@ -1,4 +1,13 @@
 import { useMemo, useState } from "react";
+import {
+    Plus,
+    RefreshCw,
+    CheckCircle2,
+    XCircle,
+    Clock,
+    Info,
+    Loader2,
+} from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
 
@@ -26,7 +35,7 @@ export function SupplierPanel() {
 
         try {
             const res = await ingredients.createIngredient(idNum, name.trim(), description.trim());
-            alert(`✅ Ingredient created!\nTx: ${res.tx}\nIngredient PDA: ${res.ingredientPda.toBase58()}`);
+            alert(`Ingredient created!\nTx: ${res.tx}\nIngredient PDA: ${res.ingredientPda.toBase58()}`);
 
             setIngredientId("");
             setName("");
@@ -38,98 +47,138 @@ export function SupplierPanel() {
     }
 
     return (
-        <div className="card" style={{ marginTop: 16 }}>
-            <h3>Supplier Panel</h3>
+        <div className="grid">
+            {/* Create Ingredient Card */}
+            <div className="card">
+                <h1 className="page-title">Supplier Panel</h1>
+                <p className="section-sub">
+                    Register raw feed ingredients on-chain. Each ingredient receives a unique PDA
+                    and starts with a Pending halal status until verified by a Certifier.
+                </p>
 
-            <div className="kv">
-                <div>Supplier PDA</div>
-                <div>{ingredients.supplierParticipantPda ? ingredients.supplierParticipantPda.toBase58() : "—"}</div>
+                <div className="hr" />
 
-                <div>Access</div>
-                <div>{isSupplierApproved ? "Approved Supplier ✅" : "Not approved / not supplier"}</div>
-            </div>
-
-            <div className="hr" />
-
-            <h3>Create Ingredient</h3>
-            <p className="p">
-                Enter an ingredient ID (user-defined), name, and description. Status starts as <b>Pending</b>.
-            </p>
-
-            <div style={{ display: "grid", gap: 10 }}>
-                <input
-                    className="app-input"
-                    value={ingredientId}
-                    onChange={(e) => setIngredientId(e.target.value)}
-                    placeholder="Ingredient ID (u64) e.g. 1"
-                />
-
-                <input
-                    className="app-input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ingredient name (e.g. Corn)"
-                />
-
-                <textarea
-                    className="app-input"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Description (e.g. Organic corn feed ingredient)"
-                    rows={4}
-                    style={{ resize: "vertical" }}
-                />
-
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                    <button className="roleBtn" disabled={!isSupplierApproved || ingredients.creating} onClick={onCreate}>
-                        {ingredients.creating ? "Creating..." : "Create Ingredient"}
-                    </button>
-
-                    <button className="roleBtn" disabled={ingredients.loading} onClick={ingredients.refresh}>
-                        Refresh Ingredients
-                    </button>
+                <div className="kv">
+                    <div>Supplier PDA</div>
+                    <div>{ingredients.supplierParticipantPda ? ingredients.supplierParticipantPda.toBase58() : "---"}</div>
+                    <div>Access</div>
+                    <div>
+                        {isSupplierApproved
+                            ? <span className="status-badge approved"><CheckCircle2 size={11} /> Approved Supplier</span>
+                            : <span className="status-badge rejected"><XCircle size={11} /> Not approved</span>}
+                    </div>
                 </div>
 
-                {ingredients.error && <div className="small">Error: {ingredients.error}</div>}
-            </div>
+                <div className="hr" />
 
-            <div className="hr" style={{ marginTop: 16 }} />
+                <h4>Create Ingredient</h4>
+                <p className="section-sub" style={{ marginBottom: 14 }}>
+                    Enter a unique ingredient ID, name, and description to submit a new ingredient record.
+                </p>
 
-            <h3>My Ingredients</h3>
-            <div className="small" style={{ marginBottom: 10 }}>
-                Showing ingredients where supplier wallet = your connected wallet.
-            </div>
-
-            {ingredients.loading && <div className="small">Loading…</div>}
-
-            {!ingredients.loading && ingredients.items.length === 0 && (
-                <div className="small">No ingredients yet.</div>
-            )}
-
-            <div style={{ display: "grid", gap: 10 }}>
-                {ingredients.items.map((it) => (
-                    <div
-                        key={it.pubkey.toBase58()}
-                        className="item-card"
-                    >
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                            <div style={{ fontWeight: 700, fontSize: 14 }}>
-                                #{it.ingredientId} — {it.name}
-                            </div>
-                            <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`}>
-                                {it.halalStatus}
-                            </span>
-                        </div>
-
-                        <div className="small" style={{ marginTop: 6 }}>
-                            {it.description}
-                        </div>
-
-                        <div className="small" style={{ marginTop: 8, opacity: 0.7 }}>
-                            PDA: {it.pubkey.toBase58()}
-                        </div>
+                <div style={{ display: "grid", gap: 12 }}>
+                    <div>
+                        <div className="label">Ingredient ID</div>
+                        <input
+                            className="app-input"
+                            value={ingredientId}
+                            onChange={(e) => setIngredientId(e.target.value)}
+                            placeholder="e.g. 1"
+                        />
                     </div>
-                ))}
+
+                    <div>
+                        <div className="label">Name</div>
+                        <input
+                            className="app-input"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="e.g. Corn Gluten Meal"
+                        />
+                    </div>
+
+                    <div>
+                        <div className="label">Description</div>
+                        <textarea
+                            className="app-input"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            placeholder="e.g. Organic corn-based feed ingredient, sourced from certified farms"
+                            rows={3}
+                            style={{ resize: "vertical" }}
+                        />
+                    </div>
+
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <button className="green-btn" disabled={!isSupplierApproved || ingredients.creating} onClick={onCreate}>
+                            {ingredients.creating
+                                ? <><Loader2 size={14} className="spin" /> Creating...</>
+                                : <><Plus size={14} /> Create Ingredient</>}
+                        </button>
+
+                        <button className="roleBtn" style={{ width: "auto" }} disabled={ingredients.loading} onClick={ingredients.refresh}>
+                            <RefreshCw size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+                            Refresh
+                        </button>
+                    </div>
+
+                    {ingredients.error && (
+                        <div className="hint-box" style={{ marginTop: 0 }}>
+                            <Info size={14} />
+                            <span>Error: {ingredients.error}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* My Ingredients Card */}
+            <div className="card">
+                <h2 className="section-heading">My Ingredients</h2>
+                <p className="section-sub">
+                    Ingredients registered by your connected wallet. Each entry shows the on-chain halal verification status.
+                </p>
+
+                <div className="hr" />
+
+                {ingredients.loading && (
+                    <div className="small" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Loader2 size={13} className="spin" /> Loading ingredients...
+                    </div>
+                )}
+
+                {!ingredients.loading && ingredients.items.length === 0 && (
+                    <div className="hint-box" style={{ marginTop: 0 }}>
+                        <Info size={14} />
+                        <span>No ingredients registered yet. Use the form to create your first ingredient.</span>
+                    </div>
+                )}
+
+                <div style={{ display: "grid", gap: 10 }}>
+                    {ingredients.items.map((it) => (
+                        <div key={it.pubkey.toBase58()} className="item-card">
+                            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+                                <div>
+                                    <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{it.name}</div>
+                                    <div className="small" style={{ marginTop: 2 }}>ID: {it.ingredientId}</div>
+                                </div>
+                                <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`}>
+                                    {it.halalStatus === "Approved" && <CheckCircle2 size={11} />}
+                                    {it.halalStatus === "Pending" && <Clock size={11} />}
+                                    {it.halalStatus !== "Approved" && it.halalStatus !== "Pending" && <XCircle size={11} />}
+                                    {it.halalStatus}
+                                </span>
+                            </div>
+
+                            <div className="small" style={{ marginTop: 6 }}>
+                                {it.description}
+                            </div>
+
+                            <div className="small" style={{ marginTop: 8, opacity: 0.6 }}>
+                                PDA: {it.pubkey.toBase58()}
+                            </div>
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     );

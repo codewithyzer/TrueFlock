@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import {
   ShieldCheck,
   Wheat,
@@ -68,9 +69,7 @@ export default function LandingPage() {
             <a href="#technology">Technology</a>
             <a href="#use-cases">Use Cases</a>
             <a href="#faq">FAQ</a>
-            <button className="connect-btn" onClick={goToApp}>
-              Try Demo
-            </button>
+            <WalletMultiButton />
           </div>
         </div>
       </nav>
