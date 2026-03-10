@@ -4,7 +4,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useProgram } from "./useProgram";
 import { participantPda } from "./pdas";
 
-type RoleName = "Supplier" | "Manufacturer" | "Certifier" | "Unknown";
+type RoleName = "Supplier" | "Manufacturer" | "Certifier" | "Distributor" | "Unknown";
 type ApprovalName = "Pending" | "Approved" | "Rejected" | "Unknown";
 
 function parseRole(roleObj: any): RoleName {
@@ -16,6 +16,8 @@ function parseRole(roleObj: any): RoleName {
   if ("Supplier" in roleObj) return "Supplier";
   if ("Manufacturer" in roleObj) return "Manufacturer";
   if ("Certifier" in roleObj) return "Certifier";
+  if ("distributor" in roleObj) return "Distributor";
+  if ("Distributor" in roleObj) return "Distributor";
   return "Unknown";
 }
 

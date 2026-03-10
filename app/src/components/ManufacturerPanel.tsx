@@ -6,19 +6,44 @@ import {
     CheckCircle2,
     Clock,
     Info,
+    Calendar,
+    ChevronDown,
+    ChevronUp,
+    ChevronRight,
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useBatches } from "../solana/useBatches";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 
+function formatDate(unix: number | null | undefined): string {
+    if (!unix) return "—";
+    return new Date(unix * 1000).toLocaleString(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit",
+    });
+}
+
+const DEFAULT_VISIBLE = 3;
+
 export function ManufacturerPanel() {
     const ingredients = useIngredients();
     const batches = useBatches();
     const { toast } = useToast();
 
-    const [batchId, setBatchId] = useState("");
     const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [showAll, setShowAll] = useState(false);
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+    function toggleExpanded(pk: string) {
+        const copy = new Set(expanded);
+        if (copy.has(pk)) copy.delete(pk);
+        else copy.add(pk);
+        setExpanded(copy);
+    }
+
+    const visibleBatches = showAll ? batches.items : batches.items.slice(0, DEFAULT_VISIBLE);
+    const hasMore = batches.items.length > DEFAULT_VISIBLE;
 
     function toggleIngredient(pk: string) {
         const copy = new Set(selected);
@@ -28,18 +53,17 @@ export function ManufacturerPanel() {
     }
 
     async function createBatch() {
-        if (!batchId) return toast("error", "Missing field", "Enter a batch ID.");
-
         const keys = [...selected].map((x) => new PublicKey(x));
 
         if (keys.length === 0) {
             return toast("error", "No ingredients", "Select at least one ingredient.");
         }
 
+        const batchIdNum = Date.now();
+
         try {
-            const res = await batches.createBatch(Number(batchId), keys);
+            const res = await batches.createBatch(batchIdNum, keys);
             toast("success", "Batch created", `Tx: ${res.tx.slice(0, 20)}...`);
-            setBatchId("");
             setSelected(new Set());
         } catch (err: any) {
             console.error(err);
@@ -69,16 +93,6 @@ export function ManufacturerPanel() {
 
                 <div style={{ display: "grid", gap: 12 }}>
                     <div>
-                        <div className="label">Batch ID</div>
-                        <input
-                            className="app-input"
-                            placeholder="Enter a unique batch ID (e.g. 1)"
-                            value={batchId}
-                            onChange={(e) => setBatchId(e.target.value)}
-                        />
-                    </div>
-
-                    <div>
                         <h4>Select Ingredients</h4>
 
                         {approvedIngredients.length === 0 && (
@@ -89,17 +103,82 @@ export function ManufacturerPanel() {
                         )}
 
                         <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-                            {approvedIngredients.map((it) => (
-                                <label key={it.pubkey.toBase58()} className="item-card" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-                                    <input
-                                        type="checkbox"
-                                        checked={selected.has(it.pubkey.toBase58())}
-                                        onChange={() => toggleIngredient(it.pubkey.toBase58())}
-                                        style={{ accentColor: "var(--green)" }}
-                                    />
-                                    <span style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13 }}>{it.name} <span style={{ opacity: 0.45, fontWeight: 400, fontFamily: "var(--font-body)" }}>ID: {it.ingredientId}</span></span>
-                                </label>
-                            ))}
+                            {approvedIngredients.map((it) => {
+                                const pk = it.pubkey.toBase58();
+                                const isExpanded = expanded.has(pk);
+                                return (
+                                    <div key={pk} className="item-card" style={{ padding: 0, overflow: "hidden" }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", cursor: "pointer" }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selected.has(pk)}
+                                                onChange={() => toggleIngredient(pk)}
+                                                style={{ accentColor: "var(--green)", flexShrink: 0 }}
+                                            />
+                                            <span
+                                                style={{ flex: 1, fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13 }}
+                                                onClick={() => toggleIngredient(pk)}
+                                            >
+                                                {it.name}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.preventDefault(); toggleExpanded(pk); }}
+                                                style={{
+                                                    background: "none", border: "none", cursor: "pointer",
+                                                    color: "var(--text-secondary)", padding: 4, display: "flex",
+                                                    alignItems: "center", transition: "transform 0.15s",
+                                                    transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
+                                                }}
+                                                title={isExpanded ? "Hide details" : "Show details"}
+                                            >
+                                                <ChevronRight size={14} />
+                                            </button>
+                                        </div>
+                                        {isExpanded && (
+                                            <div style={{ padding: "0 12px 10px 36px", fontSize: 12 }}>
+                                                {it.description && (
+                                                    <div className="small" style={{ marginBottom: 6, lineHeight: 1.4 }}>{it.description}</div>
+                                                )}
+                                                <div className="kv" style={{ fontSize: 12 }}>
+                                                    <div>Ingredient ID</div>
+                                                    <div>{it.ingredientId}</div>
+                                                    {it.supplierOrgName && (
+                                                        <>
+                                                            <div>Supplier Org</div>
+                                                            <div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div>
+                                                        </>
+                                                    )}
+                                                    <div>Status</div>
+                                                    <div>
+                                                        <span className="status-badge approved" style={{ fontSize: 11 }}>
+                                                            <CheckCircle2 size={10} /> {it.halalStatus}
+                                                        </span>
+                                                    </div>
+                                                    <div>Created</div>
+                                                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                        <Calendar size={10} style={{ opacity: 0.5 }} />
+                                                        {formatDate(it.createdAt)}
+                                                    </div>
+                                                    {it.verifiedAt && (
+                                                        <>
+                                                            <div>Verified</div>
+                                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                                <Calendar size={10} style={{ opacity: 0.5 }} />
+                                                                {formatDate(it.verifiedAt)}
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                    <div>Ingredient PDA</div>
+                                                    <div><CopyAddress address={pk} /></div>
+                                                    <div>Supplier</div>
+                                                    <div><CopyAddress address={it.supplierWallet} /></div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -134,7 +213,7 @@ export function ManufacturerPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10 }}>
-                    {batches.items.map((b) => (
+                    {visibleBatches.map((b) => (
                         <div key={b.pubkey.toBase58()} className="item-card">
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                                 <div>
@@ -145,13 +224,43 @@ export function ManufacturerPanel() {
                                     {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
                                 </span>
                             </div>
-                            <div className="small" style={{ marginTop: 6 }}>Ingredients: {b.ingredientCount}</div>
-                            <div style={{ marginTop: 6 }}>
-                                <CopyAddress address={b.pubkey.toBase58()} label="PDA" />
+                            <div className="kv" style={{ marginTop: 8, fontSize: 12 }}>
+                                <div>Created</div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                    {formatDate(b.createdAt)}
+                                </div>
+                                {b.certifiedAt && (
+                                    <>
+                                        <div>Certified</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={11} style={{ opacity: 0.5 }} />
+                                            {formatDate(b.certifiedAt)}
+                                        </div>
+                                    </>
+                                )}
+                                <div>Ingredients</div>
+                                <div>{b.ingredientCount}</div>
+                                <div>Batch PDA</div>
+                                <div><CopyAddress address={b.pubkey.toBase58()} /></div>
+                                <div>Manufacturer</div>
+                                <div><CopyAddress address={b.manufacturerWallet} /></div>
                             </div>
                         </div>
                     ))}
                 </div>
+
+                {hasMore && (
+                    <button
+                        className="roleBtn"
+                        style={{ width: "auto", marginTop: 10 }}
+                        onClick={() => setShowAll(!showAll)}
+                    >
+                        {showAll
+                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
+                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({batches.items.length})</>}
+                    </button>
+                )}
             </div>
         </div>
     );

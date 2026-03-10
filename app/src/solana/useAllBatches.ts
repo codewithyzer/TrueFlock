@@ -8,6 +8,7 @@ export type BatchRow = {
   batchId: string;
   certified: boolean;
   manufacturerWallet: string;
+  createdAt: number | null;
 };
 
 export function useAllBatches() {
@@ -28,6 +29,13 @@ export function useAllBatches() {
       const rows = all.map((x: any) => {
         const acc = x.account;
 
+        const createdAtVal = acc.createdAt ?? acc.created_at;
+        let createdAtNum: number | null = null;
+        if (createdAtVal) {
+          createdAtNum = typeof createdAtVal === "number" ? createdAtVal : createdAtVal.toNumber?.() ?? null;
+          if (createdAtNum && createdAtNum <= 0) createdAtNum = null;
+        }
+
         return {
           pubkey: x.publicKey,
           batchId: acc.batchId?.toString() ?? "—",
@@ -36,6 +44,7 @@ export function useAllBatches() {
             acc.manufacturerWallet?.toBase58() ??
             acc.manufacturer_wallet?.toBase58() ??
             "—",
+          createdAt: createdAtNum,
         };
       });
 

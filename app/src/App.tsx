@@ -11,6 +11,7 @@ import {
   BadgeCheck,
   ScanSearch,
   ShieldCheck,
+  Truck,
   Wallet,
   RefreshCw,
   CircleDot,
@@ -25,6 +26,7 @@ import {
 
 import { useProgram } from "./solana/useProgram";
 import { useParticipant } from "./solana/useParticipant";
+import { useParticipantProfile } from "./solana/useParticipantProfile";
 import { useToast } from "./components/Toast";
 import { CopyAddress } from "./components/CopyAddress";
 
@@ -33,8 +35,9 @@ import { SupplierPanel } from "./components/SupplierPanel";
 import { CertifierPanel } from "./components/CertifierPanel";
 import { ManufacturerPanel } from "./components/ManufacturerPanel";
 import { TracePanel } from "./components/TracePanel";
+import { DistributorPanel } from "./components/DistributorPanel";
 
-type PanelKey = "overview" | "apply" | "admin" | "supplier" | "manufacturer" | "certifier" | "trace";
+type PanelKey = "overview" | "apply" | "admin" | "supplier" | "manufacturer" | "certifier" | "distributor" | "trace";
 
 function PanelTabs({
   active,
@@ -51,6 +54,7 @@ function PanelTabs({
     { key: "supplier", label: "Supplier", icon: <Wheat size={14} /> },
     { key: "manufacturer", label: "Manufacturer", icon: <Factory size={14} /> },
     { key: "certifier", label: "Certifier", icon: <BadgeCheck size={14} /> },
+    { key: "distributor", label: "Distributor", icon: <Truck size={14} /> },
     { key: "trace", label: "Trace", icon: <ScanSearch size={14} /> },
     { key: "admin", label: "Admin", icon: <ShieldCheck size={14} /> },
   ];
@@ -105,7 +109,9 @@ export default function App() {
   const { toast } = useToast();
 
   const participant = useParticipant();
+  const profile = useParticipantProfile();
   const [loading, setLoading] = useState(false);
+  const [orgName, setOrgName] = useState("");
 
   const [activePanel, setActivePanel] = useState<PanelKey>("overview");
 
@@ -125,10 +131,11 @@ export default function App() {
       isSupplier: role === "Supplier" && approval === "Approved",
       isManufacturer: role === "Manufacturer" && approval === "Approved",
       isCertifier: role === "Certifier" && approval === "Approved",
+      isDistributor: role === "Distributor" && approval === "Approved",
     };
   }, [participant.exists, participant.role, participant.approval]);
 
-  async function applyRole(role: "supplier" | "certifier" | "manufacturer") {
+  async function applyRole(role: "supplier" | "certifier" | "manufacturer" | "distributor") {
     if (!program || !publicKey) return;
 
     try {
@@ -139,7 +146,9 @@ export default function App() {
           ? { supplier: {} }
           : role === "certifier"
             ? { certifier: {} }
-            : { manufacturer: {} };
+            : role === "distributor"
+              ? { distributor: {} }
+              : { manufacturer: {} };
 
       const tx = await program.methods
         .applyRole(roleArg)
@@ -151,6 +160,30 @@ export default function App() {
 
       toast("success", `Applied as ${role}`, `Tx: ${tx.slice(0, 20)}...`);
       await participant.refresh();
+
+      // Set organization name if provided
+      if (orgName.trim()) {
+        // Wait for the participant account to be fully confirmed on-chain
+        await new Promise((r) => setTimeout(r, 2000));
+
+        let profileSaved = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            await profile.setProfile(orgName.trim());
+            toast("success", "Profile saved", `Organization: ${orgName.trim()}`);
+            profileSaved = true;
+            break;
+          } catch (profileErr: any) {
+            console.error(`Profile attempt ${attempt + 1} failed:`, profileErr);
+            if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
+        if (!profileSaved) {
+          toast("info", "Profile not saved", "Role applied but organization name could not be saved. You can set it later in the Apply Role panel.");
+        }
+      }
+
+      setOrgName("");
       setActivePanel("overview");
     } catch (err: any) {
       console.error(err);
@@ -247,6 +280,9 @@ export default function App() {
 
                 <div>Assigned Role</div>
                 <div>{participant.exists ? participant.role : "---"}</div>
+
+                <div>Organization</div>
+                <div>{profile.organizationName ?? "---"}</div>
 
                 <div>Approval Status</div>
                 <div>
@@ -356,6 +392,16 @@ export default function App() {
 
             <div className="hr" />
 
+            <div className="label" style={{ marginBottom: 6 }}>Organization Name</div>
+            <input
+              className="app-input"
+              placeholder="e.g. FarmCo Feeds, PureFarm, HalalCert Agency"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              disabled={!publicKey || loading}
+              style={{ marginBottom: 16 }}
+            />
+
             <div className="role-cards">
               <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("supplier")}>
                 <div className="role-apply-icon"><Wheat size={22} /></div>
@@ -373,6 +419,12 @@ export default function App() {
                 <div className="role-apply-icon"><BadgeCheck size={22} /></div>
                 <div className="roleTitle">Certifier</div>
                 <div className="roleDesc">Audit and verify ingredient halal status, then issue on-chain certificates for batches.</div>
+              </button>
+
+              <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("distributor")}>
+                <div className="role-apply-icon"><Truck size={22} /></div>
+                <div className="roleTitle">Distributor</div>
+                <div className="roleDesc">Distribute certified halal feed batches to farms and markets with full on-chain traceability.</div>
               </button>
             </div>
 
@@ -408,7 +460,48 @@ export default function App() {
                   </span>
                 ) : "---"}
               </div>
+
+              <div>Organization</div>
+              <div>{profile.organizationName ?? "---"}</div>
             </div>
+
+            {participant.exists && (
+              <div style={{ marginTop: 14 }}>
+                <div className="label" style={{ marginBottom: 6 }}>Update Organization Name</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    className="app-input"
+                    placeholder={profile.organizationName ?? "Enter organization name"}
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    disabled={profile.saving}
+                    style={{ flex: 1, minWidth: 160 }}
+                  />
+                  <button
+                    className="green-btn"
+                    disabled={!orgName.trim() || profile.saving}
+                    onClick={async () => {
+                      try {
+                        await profile.setProfile(orgName.trim());
+                        toast("success", "Profile updated", `Organization: ${orgName.trim()}`);
+                        setOrgName("");
+                      } catch (e: any) {
+                        console.error(e);
+                        const msg = e?.message ?? "";
+                        if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                          toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                          await profile.refresh();
+                        } else {
+                          toast("error", "Failed to save", msg);
+                        }
+                      }
+                    }}
+                  >
+                    {profile.saving ? <><Loader2 size={14} className="spin" /> Saving...</> : "Save"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div style={{ marginTop: 14 }}>
               <button className="green-btn" disabled={!publicKey || participant.loading} onClick={participant.refresh}>
@@ -491,6 +584,28 @@ export default function App() {
             </div>
           )}
           {roleGate.isCertifier && <CertifierPanel />}
+        </div>
+      )}
+
+      {/* ─── DISTRIBUTOR ─── */}
+      {activePanel === "distributor" && (
+        <div className="panel-fade-in" key="distributor" style={{ opacity: roleGate.isDistributor ? 1 : 0.6 }}>
+          {!roleGate.isDistributor && (
+            <div className="card">
+              <h2 className="section-heading">Distributor Panel</h2>
+              <p className="section-sub">
+                Access restricted. You must be an Approved Distributor to interact with this panel.
+                Apply for the Distributor role and wait for Authority approval.
+              </p>
+              <div style={{ marginTop: 14 }}>
+                <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
+                  <UserPlus size={14} />
+                  Apply for a Role
+                </button>
+              </div>
+            </div>
+          )}
+          {roleGate.isDistributor && <DistributorPanel />}
         </div>
       )}
 

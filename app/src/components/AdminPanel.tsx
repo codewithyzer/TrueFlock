@@ -15,12 +15,14 @@ import { useProgram } from "../solana/useProgram";
 import { useAuthority } from "../solana/useAuthority";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
+import { profilePda } from "../solana/pdas";
 
 type PendingParticipant = {
     pubkey: string;
     wallet: string;
     role: string;
     approval: string;
+    organizationName: string | null;
 };
 
 function parseRoleName(roleObj: any): string {
@@ -28,6 +30,7 @@ function parseRoleName(roleObj: any): string {
     if ("supplier" in roleObj || "Supplier" in roleObj) return "Supplier";
     if ("manufacturer" in roleObj || "Manufacturer" in roleObj) return "Manufacturer";
     if ("certifier" in roleObj || "Certifier" in roleObj) return "Certifier";
+    if ("distributor" in roleObj || "Distributor" in roleObj) return "Distributor";
     return "Unknown";
 }
 
@@ -55,16 +58,25 @@ export function AdminPanel() {
         setPendingLoading(true);
         try {
             const all = await (program.account as any)["participant"].all();
-            const rows: PendingParticipant[] = all
+            const pending = all
                 .map((x: any) => {
                     const acc = x.account;
                     const approval = parseApprovalName(acc.approvalStatus ?? acc.approval_status);
                     const role = parseRoleName(acc.role);
                     const wallet = (acc.wallet ?? acc.participantWallet ?? acc.participant_wallet)?.toBase58?.() ?? "---";
-                    return { pubkey: x.publicKey.toBase58(), wallet, role, approval };
+                    return { pubkey: x.publicKey.toBase58(), wallet, role, approval, organizationName: null as string | null };
                 })
                 .filter((r: PendingParticipant) => r.approval === "Pending");
-            setPendingList(rows);
+
+            // Fetch profiles sequentially to avoid 429 rate limits
+            for (const p of pending) {
+                try {
+                    const profPda = profilePda(new PublicKey(p.pubkey));
+                    const profAcc = await (program.account as any)["participantProfile"].fetchNullable(profPda);
+                    if (profAcc) p.organizationName = profAcc.organizationName ?? profAcc.organization_name ?? null;
+                } catch { /* no profile */ }
+            }
+            setPendingList(pending);
         } catch (e) {
             console.error("Failed to fetch participants", e);
         } finally {
@@ -353,6 +365,9 @@ export function AdminPanel() {
                                         <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{p.role}</span>
                                         <span className="status-badge pending"><Clock size={11} /> Pending</span>
                                     </div>
+                                    {p.organizationName && (
+                                        <div className="small" style={{ marginBottom: 4, fontWeight: 600 }}>{p.organizationName}</div>
+                                    )}
                                     <div style={{ marginBottom: 4 }}>
                                         <CopyAddress address={p.wallet} label="Wallet" />
                                     </div>

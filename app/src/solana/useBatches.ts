@@ -3,7 +3,7 @@ import BN from "bn.js";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
-import { participantPda, authorityPda, batchPda } from "./pdas";
+import { participantPda, authorityPda, batchPda, certificatePda } from "./pdas";
 
 export type BatchRow = {
   pubkey: PublicKey;
@@ -11,6 +11,8 @@ export type BatchRow = {
   ingredientCount: number;
   certified: boolean;
   manufacturerWallet: string;
+  createdAt: number | null;
+  certifiedAt: number | null;
 };
 
 export function useBatches() {
@@ -45,6 +47,13 @@ export function useBatches() {
         const manufacturerWalletPk: PublicKey | undefined =
           acc.manufacturerWallet ?? acc.manufacturer_wallet;
 
+        const createdAtVal = acc.createdAt ?? acc.created_at;
+        let createdAtNum: number | null = null;
+        if (createdAtVal) {
+          createdAtNum = typeof createdAtVal === "number" ? createdAtVal : createdAtVal.toNumber?.() ?? null;
+          if (createdAtNum && createdAtNum <= 0) createdAtNum = null;
+        }
+
         return {
           pubkey: x.publicKey,
           batchId: batchIdBn ? batchIdBn.toString(10) : "—",
@@ -53,6 +62,8 @@ export function useBatches() {
           manufacturerWallet: manufacturerWalletPk
             ? manufacturerWalletPk.toBase58()
             : "—",
+          createdAt: createdAtNum,
+          certifiedAt: null, // filled below
         };
       });
 
@@ -61,6 +72,21 @@ export function useBatches() {
         rows = rows.filter(
           (row) => row.manufacturerWallet === publicKey.toBase58()
         );
+      }
+
+      // Fetch certificate issued_at for certified batches
+      const certifiedRows = rows.filter((r) => r.certified);
+      for (const row of certifiedRows) {
+        try {
+          const certPda = certificatePda(row.pubkey);
+          const cert = await (program.account as any)["certificate"].fetchNullable(certPda);
+          if (cert) {
+            const ia = cert.issuedAt ?? cert.issued_at;
+            row.certifiedAt = ia ? (typeof ia === "number" ? ia : ia.toNumber?.() ?? null) : null;
+          }
+        } catch {
+          // certificate may not exist
+        }
       }
 
       setItems(rows.reverse());

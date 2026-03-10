@@ -9,10 +9,24 @@ import {
     Wheat,
     Factory,
     BadgeCheck,
+    Truck,
     AlertTriangle,
+    Calendar,
+    MapPin,
 } from "lucide-react";
 import { useTraceBatch } from "../solana/useTraceBatch";
 import { CopyAddress } from "./CopyAddress";
+
+function formatDate(unix: number | null | undefined): string {
+    if (!unix) return "—";
+    return new Date(unix * 1000).toLocaleString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
 
 export function TracePanel() {
     const [batchId, setBatchId] = useState("");
@@ -105,6 +119,12 @@ export function TracePanel() {
                                     <div>{mfgWallet ? <CopyAddress address={mfgWallet} /> : "---"}</div>
                                     {result.manufacturerInfo && (
                                         <>
+                                            {result.manufacturerInfo.organizationName && (
+                                                <>
+                                                    <div>Organization</div>
+                                                    <div style={{ fontWeight: 600 }}>{result.manufacturerInfo.organizationName}</div>
+                                                </>
+                                            )}
                                             <div>Role Status</div>
                                             <div>
                                                 <span className={`status-badge ${result.manufacturerInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -148,6 +168,12 @@ export function TracePanel() {
                                             <div>{supplierWallet ? <CopyAddress address={supplierWallet} /> : "---"}</div>
                                             {supplierInfo && (
                                                 <>
+                                                    {supplierInfo.organizationName && (
+                                                        <>
+                                                            <div>Organization</div>
+                                                            <div style={{ fontWeight: 600 }}>{supplierInfo.organizationName}</div>
+                                                        </>
+                                                    )}
                                                     <div>Role Status</div>
                                                     <div>
                                                         <span className={`status-badge ${supplierInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -187,6 +213,11 @@ export function TracePanel() {
                                     <div className="kv" style={{ marginTop: 8 }}>
                                         <div>Certificate ID</div>
                                         <div>{result.certificate.certificateId ?? result.certificate.certificate_id}</div>
+                                        <div>Issued At</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={12} style={{ opacity: 0.5 }} />
+                                            {formatDate((result.certificate.issuedAt ?? result.certificate.issued_at)?.toNumber?.() ?? result.certificate.issuedAt ?? result.certificate.issued_at)}
+                                        </div>
                                         <div>Certifier</div>
                                         <div>
                                             {(() => {
@@ -196,6 +227,12 @@ export function TracePanel() {
                                         </div>
                                         {result.certifierInfo && (
                                             <>
+                                                {result.certifierInfo.organizationName && (
+                                                    <>
+                                                        <div>Organization</div>
+                                                        <div style={{ fontWeight: 600 }}>{result.certifierInfo.organizationName}</div>
+                                                    </>
+                                                )}
                                                 <div>Role Status</div>
                                                 <div>
                                                     <span className={`status-badge ${result.certifierInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -205,11 +242,72 @@ export function TracePanel() {
                                                 </div>
                                             </>
                                         )}
+                                        <div>Revoked</div>
+                                        <div>{result.certificate.isRevoked ?? result.certificate.is_revoked ? "Yes" : "No"}</div>
                                     </div>
                                 ) : (
                                     <div className="hint-box" style={{ marginTop: 8 }}>
                                         <Clock size={14} />
                                         <span>This batch has not been certified yet.</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        {/* Step 4: Distribution */}
+                        <div className="trace-step">
+                            <div className={`trace-step-dot ${result.distribution ? "ok" : "warn"}`}>
+                                <Truck size={13} />
+                            </div>
+                            <div className="trace-step-content">
+                                <div className="trace-step-header">
+                                    <div className="trace-step-title">Distribution</div>
+                                    {result.distribution ? (
+                                        <span className="status-badge approved"><CheckCircle2 size={11} /> Distributed</span>
+                                    ) : (
+                                        <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                                    )}
+                                </div>
+                                {result.distribution ? (
+                                    <div className="kv" style={{ marginTop: 8 }}>
+                                        <div>Destination</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <MapPin size={12} style={{ opacity: 0.5 }} />
+                                            {result.distribution.destination}
+                                        </div>
+                                        <div>Distributed At</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={12} style={{ opacity: 0.5 }} />
+                                            {formatDate((result.distribution.distributedAt ?? result.distribution.distributed_at)?.toNumber?.() ?? result.distribution.distributedAt ?? result.distribution.distributed_at)}
+                                        </div>
+                                        <div>Distributor</div>
+                                        <div>
+                                            {(() => {
+                                                const dw = result.distribution.distributorWallet?.toBase58?.() ?? result.distribution.distributor_wallet?.toBase58?.();
+                                                return dw ? <CopyAddress address={dw} /> : "---";
+                                            })()}
+                                        </div>
+                                        {result.distributorInfo && (
+                                            <>
+                                                {result.distributorInfo.organizationName && (
+                                                    <>
+                                                        <div>Organization</div>
+                                                        <div style={{ fontWeight: 600 }}>{result.distributorInfo.organizationName}</div>
+                                                    </>
+                                                )}
+                                                <div>Role Status</div>
+                                                <div>
+                                                    <span className={`status-badge ${result.distributorInfo.approval === "Approved" ? "approved" : "pending"}`}>
+                                                        {result.distributorInfo.approval === "Approved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                                                        {result.distributorInfo.role} - {result.distributorInfo.approval}
+                                                    </span>
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="hint-box" style={{ marginTop: 8 }}>
+                                        <Clock size={14} />
+                                        <span>This batch has not been distributed yet.</span>
                                     </div>
                                 )}
                             </div>
@@ -227,7 +325,11 @@ export function TracePanel() {
                             <div className="trace-stat-label">Halal Compliant</div>
                         </div>
                         <div>
-                            <div className="trace-stat-num">{2 + result.ingredients.length + (result.certificate ? 1 : 0)}</div>
+                            <div className="trace-stat-num">{result.distribution ? "Yes" : "No"}</div>
+                            <div className="trace-stat-label">Distributed</div>
+                        </div>
+                        <div>
+                            <div className="trace-stat-num">{2 + result.ingredients.length + (result.certificate ? 1 : 0) + (result.distribution ? 1 : 0)}</div>
                             <div className="trace-stat-label">Chain Events</div>
                         </div>
                     </div>

@@ -1,5 +1,5 @@
 {
-  "address": "AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU",
+  "address": "A4DXa7vXGg6cpd2QZvFxoGyuEqnTbMHSaFuBgMqkbfcf",
   "metadata": {
     "name": "trueflock",
     "version": "0.1.0",
@@ -321,6 +321,72 @@
       ]
     },
     {
+      "name": "distribute_batch",
+      "discriminator": [
+        75,
+        80,
+        138,
+        222,
+        195,
+        82,
+        91,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "distributor"
+        },
+        {
+          "name": "batch",
+          "writable": true
+        },
+        {
+          "name": "distribution",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "batch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "distributor_payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "destination",
+          "type": "string"
+        }
+      ]
+    },
+    {
       "name": "initialize_authority",
       "discriminator": [
         13,
@@ -454,6 +520,63 @@
       ]
     },
     {
+      "name": "set_participant_profile",
+      "discriminator": [
+        133,
+        25,
+        51,
+        96,
+        55,
+        205,
+        26,
+        235
+      ],
+      "accounts": [
+        {
+          "name": "participant"
+        },
+        {
+          "name": "profile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "participant"
+              }
+            ]
+          }
+        },
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "organization_name",
+          "type": "string"
+        }
+      ]
+    },
+    {
       "name": "verify_ingredient",
       "discriminator": [
         67,
@@ -536,6 +659,19 @@
       ]
     },
     {
+      "name": "Distribution",
+      "discriminator": [
+        176,
+        85,
+        17,
+        11,
+        13,
+        194,
+        18,
+        1
+      ]
+    },
+    {
       "name": "FeedBatch",
       "discriminator": [
         132,
@@ -572,6 +708,19 @@
         179,
         54,
         6
+      ]
+    },
+    {
+      "name": "ParticipantProfile",
+      "discriminator": [
+        126,
+        72,
+        68,
+        29,
+        113,
+        181,
+        241,
+        124
       ]
     }
   ],
@@ -615,6 +764,16 @@
       "code": 6004,
       "name": "AlreadyCertified",
       "msg": "Batch already certified"
+    },
+    {
+      "code": 6005,
+      "name": "NotOwner",
+      "msg": "Signer does not own this participant account"
+    },
+    {
+      "code": 6006,
+      "name": "BatchNotCertified",
+      "msg": "Batch is not yet certified"
     }
   ],
   "types": [
@@ -712,6 +871,38 @@
       }
     },
     {
+      "name": "Distribution",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "batch",
+            "type": "pubkey"
+          },
+          {
+            "name": "distributor_participant",
+            "type": "pubkey"
+          },
+          {
+            "name": "distributor_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
+            "type": "string"
+          },
+          {
+            "name": "distributed_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "FeedBatch",
       "type": {
         "kind": "struct",
@@ -743,6 +934,10 @@
             "type": {
               "option": "pubkey"
             }
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
           },
           {
             "name": "bump",
@@ -802,6 +997,14 @@
             }
           },
           {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "verified_at",
+            "type": "i64"
+          },
+          {
             "name": "bump",
             "type": "u8"
           }
@@ -841,6 +1044,26 @@
       }
     },
     {
+      "name": "ParticipantProfile",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "participant",
+            "type": "pubkey"
+          },
+          {
+            "name": "organization_name",
+            "type": "string"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Role",
       "type": {
         "kind": "enum",
@@ -853,6 +1076,9 @@
           },
           {
             "name": "Certifier"
+          },
+          {
+            "name": "Distributor"
           }
         ]
       }

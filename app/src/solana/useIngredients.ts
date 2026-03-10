@@ -4,6 +4,7 @@ import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { participantPda, authorityPda, ingredientPda } from "./pdas";
+import { fetchProfileForParticipant } from "./useParticipantProfile";
 
 type HalalName = "Pending" | "Approved" | "Rejected" | "Unknown";
 
@@ -22,6 +23,9 @@ export type IngredientRow = {
   description: string;
   halalStatus: HalalName;
   supplierWallet: string;
+  supplierOrgName: string | null;
+  createdAt: number | null;
+  verifiedAt: number | null;
 };
 
 export function useIngredients(options?: {
@@ -66,6 +70,19 @@ export function useIngredients(options?: {
           description: acc.description ?? "",
           halalStatus: parseHalal(acc.halalStatus ?? acc.halal_status),
           supplierWallet: supplierWalletPk ? supplierWalletPk.toBase58() : "—",
+          createdAt: (() => {
+            const v = acc.createdAt ?? acc.created_at;
+            if (!v) return null;
+            const n = typeof v === "number" ? v : v.toNumber?.() ?? null;
+            return n && n > 0 ? n : null;
+          })(),
+          verifiedAt: (() => {
+            const v = acc.verifiedAt ?? acc.verified_at;
+            if (!v) return null;
+            const n = typeof v === "number" ? v : v.toNumber?.() ?? null;
+            return n && n > 0 ? n : null;
+          })(),
+          supplierOrgName: null,
         };
       });
 
@@ -79,6 +96,24 @@ export function useIngredients(options?: {
         rows = rows.filter((row) => row.halalStatus === "Pending");
       }
 
+      // Fetch supplier org names (deduplicated)
+      const uniqueWallets = [...new Set(rows.map((r) => r.supplierWallet).filter((w) => w !== "\u2014"))];
+      const orgNameMap = new Map<string, string | null>();
+      await Promise.all(
+        uniqueWallets.map(async (wallet) => {
+          try {
+            const pda = participantPda(new PublicKey(wallet));
+            const name = await fetchProfileForParticipant(program, pda);
+            orgNameMap.set(wallet, name);
+          } catch {
+            orgNameMap.set(wallet, null);
+          }
+        })
+      );
+      for (const row of rows) {
+        row.supplierOrgName = orgNameMap.get(row.supplierWallet) ?? null;
+      }
+
       setItems(rows.reverse());
     } catch (e: any) {
       console.error(e);
@@ -87,7 +122,7 @@ export function useIngredients(options?: {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, options]);
+  }, [program, publicKey, options?.onlyMine, options?.onlyPending]);
 
   useEffect(() => {
     if (!publicKey) {

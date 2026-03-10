@@ -7,40 +7,52 @@ import {
     Clock,
     Info,
     Loader2,
+    Calendar,
+    ChevronDown,
+    ChevronUp,
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 
+function formatDate(unix: number | null | undefined): string {
+    if (!unix) return "—";
+    return new Date(unix * 1000).toLocaleString(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit",
+    });
+}
+
+const DEFAULT_VISIBLE = 3;
+
 export function SupplierPanel() {
     const participant = useParticipant();
-    const ingredients = useIngredients();
+    const ingredients = useIngredients({ onlyMine: true });
     const { toast } = useToast();
 
     const isSupplierApproved = useMemo(() => {
         return participant.exists && participant.role === "Supplier" && participant.approval === "Approved";
     }, [participant.exists, participant.role, participant.approval]);
 
-    const [ingredientId, setIngredientId] = useState<string>("");
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+    const [showAll, setShowAll] = useState(false);
+
+    const visibleItems = showAll ? ingredients.items : ingredients.items.slice(0, DEFAULT_VISIBLE);
+    const hasMore = ingredients.items.length > DEFAULT_VISIBLE;
 
     async function onCreate() {
         if (!isSupplierApproved) return toast("error", "Access denied", "You must be an Approved Supplier.");
-        const idNum = Number(ingredientId);
-
-        if (!Number.isFinite(idNum) || idNum <= 0 || !Number.isInteger(idNum)) {
-            return toast("error", "Invalid ID", "Ingredient ID must be a positive whole number.");
-        }
         if (!name.trim()) return toast("error", "Missing field", "Name is required.");
         if (!description.trim()) return toast("error", "Missing field", "Description is required.");
+
+        const idNum = Date.now();
 
         try {
             const res = await ingredients.createIngredient(idNum, name.trim(), description.trim());
             toast("success", "Ingredient created", `Tx: ${res.tx.slice(0, 20)}...`);
 
-            setIngredientId("");
             setName("");
             setDescription("");
         } catch (e: any) {
@@ -82,20 +94,10 @@ export function SupplierPanel() {
 
                 <h4>Create Ingredient</h4>
                 <p className="section-sub" style={{ marginBottom: 14 }}>
-                    Enter a unique ingredient ID, name, and description to submit a new ingredient record.
+                    Enter a name and description to submit a new ingredient record. A unique ID is generated automatically.
                 </p>
 
                 <div style={{ display: "grid", gap: 12 }}>
-                    <div>
-                        <div className="label">Ingredient ID</div>
-                        <input
-                            className="app-input"
-                            value={ingredientId}
-                            onChange={(e) => setIngredientId(e.target.value)}
-                            placeholder="e.g. 1"
-                        />
-                    </div>
-
                     <div>
                         <div className="label">Name</div>
                         <input
@@ -163,7 +165,7 @@ export function SupplierPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10 }}>
-                    {ingredients.items.map((it) => (
+                    {visibleItems.map((it) => (
                         <div key={it.pubkey.toBase58()} className="item-card">
                             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
                                 <div>
@@ -182,12 +184,41 @@ export function SupplierPanel() {
                                 {it.description}
                             </div>
 
-                            <div style={{ marginTop: 8 }}>
-                                <CopyAddress address={it.pubkey.toBase58()} label="PDA" />
+                            <div className="kv" style={{ marginTop: 8, fontSize: 12 }}>
+                                <div>Created</div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                    {formatDate(it.createdAt)}
+                                </div>
+                                {it.verifiedAt && (
+                                    <>
+                                        <div>Verified</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={11} style={{ opacity: 0.5 }} />
+                                            {formatDate(it.verifiedAt)}
+                                        </div>
+                                    </>
+                                )}
+                                <div>Ingredient PDA</div>
+                                <div><CopyAddress address={it.pubkey.toBase58()} /></div>
+                                <div>Supplier Wallet</div>
+                                <div><CopyAddress address={it.supplierWallet} /></div>
                             </div>
                         </div>
                     ))}
                 </div>
+
+                {hasMore && (
+                    <button
+                        className="roleBtn"
+                        style={{ width: "auto", marginTop: 10 }}
+                        onClick={() => setShowAll(!showAll)}
+                    >
+                        {showAll
+                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
+                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({ingredients.items.length})</>}
+                    </button>
+                )}
             </div>
         </div>
     );

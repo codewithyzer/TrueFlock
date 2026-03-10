@@ -2,12 +2,13 @@ import { useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 import { useProgram } from "./useProgram";
-import { participantPda } from "./pdas";
+import { participantPda, profilePda, distributionPda } from "./pdas";
 
 export type TraceParticipant = {
   wallet: string;
   role: string;
   approval: string;
+  organizationName: string | null;
 } | null;
 
 export type TraceResult = {
@@ -15,9 +16,11 @@ export type TraceResult = {
   batch: any | null;
   ingredients: any[];
   certificate: any | null;
+  distribution: any | null;
   manufacturerInfo: TraceParticipant;
   supplierInfos: TraceParticipant[];
   certifierInfo: TraceParticipant;
+  distributorInfo: TraceParticipant;
 };
 
 function parseRoleName(roleObj: any): string {
@@ -25,6 +28,7 @@ function parseRoleName(roleObj: any): string {
   if ("supplier" in roleObj || "Supplier" in roleObj) return "Supplier";
   if ("manufacturer" in roleObj || "Manufacturer" in roleObj) return "Manufacturer";
   if ("certifier" in roleObj || "Certifier" in roleObj) return "Certifier";
+  if ("distributor" in roleObj || "Distributor" in roleObj) return "Distributor";
   return "Unknown";
 }
 
@@ -41,10 +45,21 @@ async function fetchParticipantInfo(program: any, wallet: PublicKey): Promise<Tr
     const pda = participantPda(wallet);
     const acc = await (program.account as any)["participant"].fetchNullable(pda);
     if (!acc) return null;
+
+    let organizationName: string | null = null;
+    try {
+      const profPda = profilePda(pda);
+      const profAcc = await (program.account as any)["participantProfile"].fetchNullable(profPda);
+      if (profAcc) organizationName = profAcc.organizationName ?? profAcc.organization_name ?? null;
+    } catch {
+      // profile may not exist
+    }
+
     return {
       wallet: wallet.toBase58(),
       role: parseRoleName(acc.role),
       approval: parseApprovalName(acc.approvalStatus ?? acc.approval_status),
+      organizationName,
     };
   } catch {
     return null;
@@ -81,11 +96,10 @@ export function useTraceBatch() {
       const batch = batchEntry.account;
       const batchPubkey = batchEntry.publicKey.toBase58();
 
-      const ingredientAccounts = await Promise.all(
-        batch.ingredients.map((pk: PublicKey) =>
-          (program.account as any)["ingredient"].fetch(pk)
-        )
-      );
+      const ingredientAccounts: any[] = [];
+      for (const pk of batch.ingredients) {
+        ingredientAccounts.push(await (program.account as any)["ingredient"].fetch(pk));
+      }
 
       let certificate = null;
       if (batch.certificate) {
@@ -102,13 +116,12 @@ export function useTraceBatch() {
       const mfgWallet: PublicKey | undefined = batch.manufacturerWallet ?? batch.manufacturer_wallet;
       const manufacturerInfo = mfgWallet ? await fetchParticipantInfo(program, mfgWallet) : null;
 
-      // Fetch participant info for each ingredient's supplier
-      const supplierInfos = await Promise.all(
-        ingredientAccounts.map(async (ing: any) => {
-          const sw: PublicKey | undefined = ing.supplierWallet ?? ing.supplier_wallet;
-          return sw ? await fetchParticipantInfo(program, sw) : null;
-        })
-      );
+      // Fetch participant info for each ingredient's supplier (sequential to avoid 429)
+      const supplierInfos: TraceParticipant[] = [];
+      for (const ing of ingredientAccounts) {
+        const sw: PublicKey | undefined = ing.supplierWallet ?? ing.supplier_wallet;
+        supplierInfos.push(sw ? await fetchParticipantInfo(program, sw) : null);
+      }
 
       // Fetch certifier info
       let certifierInfo: TraceParticipant = null;
@@ -117,14 +130,30 @@ export function useTraceBatch() {
         if (cw) certifierInfo = await fetchParticipantInfo(program, cw);
       }
 
+      // Fetch distribution info
+      let distribution = null;
+      let distributorInfo: TraceParticipant = null;
+      try {
+        const distPda = distributionPda(batchEntry.publicKey);
+        distribution = await (program.account as any)["distribution"].fetchNullable(distPda);
+        if (distribution) {
+          const dw: PublicKey | undefined = distribution.distributorWallet ?? distribution.distributor_wallet;
+          if (dw) distributorInfo = await fetchParticipantInfo(program, dw);
+        }
+      } catch {
+        // distribution may not exist
+      }
+
       setResult({
         batchPubkey,
         batch,
         ingredients: ingredientAccounts,
         certificate,
+        distribution,
         manufacturerInfo,
         supplierInfos,
         certifierInfo,
+        distributorInfo,
       });
     } catch (e: any) {
       console.error(e);
