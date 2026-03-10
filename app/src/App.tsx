@@ -113,7 +113,15 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [orgName, setOrgName] = useState("");
 
-  const [activePanel, setActivePanel] = useState<PanelKey>("overview");
+  const [activePanel, setActivePanel] = useState<PanelKey>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has("trace") ? "trace" : "overview";
+  });
+
+  const initialBatchId = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("trace") ?? undefined;
+  }, []);
 
   // Reset to overview when wallet disconnects
   useEffect(() => {
@@ -610,7 +618,7 @@ export default function App() {
       )}
 
       {/* ─── TRACE ─── */}
-      {activePanel === "trace" && <div className="panel-fade-in" key="trace"><TracePanel /></div>}
+      {activePanel === "trace" && <div className="panel-fade-in" key="trace"><TracePanel initialBatchId={initialBatchId} /></div>}
 
       {/* Footer */}
       <div className="app-footer">

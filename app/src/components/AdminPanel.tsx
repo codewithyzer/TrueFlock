@@ -10,12 +10,16 @@ import {
     Info,
     Loader2,
     Clock,
+    ChevronDown,
+    ChevronUp,
 } from "lucide-react";
 import { useProgram } from "../solana/useProgram";
 import { useAuthority } from "../solana/useAuthority";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 import { profilePda } from "../solana/pdas";
+
+const DEFAULT_VISIBLE = 3;
 
 type PendingParticipant = {
     pubkey: string;
@@ -51,32 +55,34 @@ export function AdminPanel() {
     const [busy, setBusy] = useState(false);
 
     const [pendingList, setPendingList] = useState<PendingParticipant[]>([]);
+    const [approvedList, setApprovedList] = useState<PendingParticipant[]>([]);
     const [pendingLoading, setPendingLoading] = useState(false);
+    const [showAllPending, setShowAllPending] = useState(false);
+    const [showAllApproved, setShowAllApproved] = useState(false);
 
     const fetchPending = useCallback(async () => {
         if (!program) return;
         setPendingLoading(true);
         try {
             const all = await (program.account as any)["participant"].all();
-            const pending = all
-                .map((x: any) => {
-                    const acc = x.account;
-                    const approval = parseApprovalName(acc.approvalStatus ?? acc.approval_status);
-                    const role = parseRoleName(acc.role);
-                    const wallet = (acc.wallet ?? acc.participantWallet ?? acc.participant_wallet)?.toBase58?.() ?? "---";
-                    return { pubkey: x.publicKey.toBase58(), wallet, role, approval, organizationName: null as string | null };
-                })
-                .filter((r: PendingParticipant) => r.approval === "Pending");
+            const mapped = all.map((x: any) => {
+                const acc = x.account;
+                const approval = parseApprovalName(acc.approvalStatus ?? acc.approval_status);
+                const role = parseRoleName(acc.role);
+                const wallet = (acc.wallet ?? acc.participantWallet ?? acc.participant_wallet)?.toBase58?.() ?? "---";
+                return { pubkey: x.publicKey.toBase58(), wallet, role, approval, organizationName: null as string | null };
+            });
 
             // Fetch profiles sequentially to avoid 429 rate limits
-            for (const p of pending) {
+            for (const p of mapped) {
                 try {
                     const profPda = profilePda(new PublicKey(p.pubkey));
                     const profAcc = await (program.account as any)["participantProfile"].fetchNullable(profPda);
                     if (profAcc) p.organizationName = profAcc.organizationName ?? profAcc.organization_name ?? null;
                 } catch { /* no profile */ }
             }
-            setPendingList(pending);
+            setPendingList(mapped.filter((r: PendingParticipant) => r.approval === "Pending"));
+            setApprovedList(mapped.filter((r: PendingParticipant) => r.approval === "Approved"));
         } catch (e) {
             console.error("Failed to fetch participants", e);
         } finally {
@@ -357,43 +363,108 @@ export function AdminPanel() {
                 )}
 
                 {!pendingLoading && pendingList.length > 0 && (
-                    <div style={{ display: "grid", gap: 10 }}>
-                        {pendingList.map((p) => (
-                            <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                                <div style={{ flex: 1, minWidth: 200 }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{p.role}</span>
-                                        <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                    <>
+                        <div style={{ display: "grid", gap: 10 }}>
+                            {(showAllPending ? pendingList : pendingList.slice(0, DEFAULT_VISIBLE)).map((p) => (
+                                <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                                    <div style={{ flex: 1, minWidth: 200 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{p.role}</span>
+                                            <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                                        </div>
+                                        {p.organizationName && (
+                                            <div className="small" style={{ marginBottom: 4, fontWeight: 600 }}>{p.organizationName}</div>
+                                        )}
+                                        <div style={{ marginBottom: 4 }}>
+                                            <CopyAddress address={p.wallet} label="Wallet" />
+                                        </div>
+                                        <CopyAddress address={p.pubkey} label="PDA" />
                                     </div>
-                                    {p.organizationName && (
-                                        <div className="small" style={{ marginBottom: 4, fontWeight: 600 }}>{p.organizationName}</div>
-                                    )}
-                                    <div style={{ marginBottom: 4 }}>
-                                        <CopyAddress address={p.wallet} label="Wallet" />
+                                    <div style={{ display: "flex", gap: 8 }}>
+                                        <button
+                                            className="green-btn"
+                                            disabled={busy || !authority.isAuthority}
+                                            onClick={() => approveParticipant(true, p.wallet)}
+                                            style={{ padding: "6px 14px", fontSize: 12 }}
+                                        >
+                                            <UserCheck size={13} /> Approve
+                                        </button>
+                                        <button
+                                            className="roleBtn"
+                                            style={{ width: "auto", padding: "6px 14px", fontSize: 12 }}
+                                            disabled={busy || !authority.isAuthority}
+                                            onClick={() => approveParticipant(false, p.wallet)}
+                                        >
+                                            <UserX size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Reject
+                                        </button>
                                     </div>
-                                    <CopyAddress address={p.pubkey} label="PDA" />
                                 </div>
-                                <div style={{ display: "flex", gap: 8 }}>
-                                    <button
-                                        className="green-btn"
-                                        disabled={busy || !authority.isAuthority}
-                                        onClick={() => approveParticipant(true, p.wallet)}
-                                        style={{ padding: "6px 14px", fontSize: 12 }}
-                                    >
-                                        <UserCheck size={13} /> Approve
-                                    </button>
-                                    <button
-                                        className="roleBtn"
-                                        style={{ width: "auto", padding: "6px 14px", fontSize: 12 }}
-                                        disabled={busy || !authority.isAuthority}
-                                        onClick={() => approveParticipant(false, p.wallet)}
-                                    >
-                                        <UserX size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Reject
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
+                            ))}
+                        </div>
+                        {pendingList.length > DEFAULT_VISIBLE && (
+                            <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllPending(!showAllPending)}>
+                                {showAllPending
+                                    ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
+                                    : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({pendingList.length})</>}
+                            </button>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {/* Approved Participants */}
+            <div className="card" style={{ gridColumn: "1 / -1" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                    <h2 className="section-heading">Approved Participants</h2>
+                </div>
+                <p className="section-sub">
+                    Active participants whose role applications have been approved.
+                </p>
+
+                <div className="hr" />
+
+                {pendingLoading && (
+                    <div className="small" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Loader2 size={13} className="spin" /> Loading...
                     </div>
+                )}
+
+                {!pendingLoading && approvedList.length === 0 && (
+                    <div className="hint-box">
+                        <Info size={14} />
+                        <span>No approved participants yet.</span>
+                    </div>
+                )}
+
+                {!pendingLoading && approvedList.length > 0 && (
+                    <>
+                        <div style={{ display: "grid", gap: 10 }}>
+                            {(showAllApproved ? approvedList : approvedList.slice(0, DEFAULT_VISIBLE)).map((p) => (
+                                <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                                    <div style={{ flex: 1, minWidth: 200 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{p.role}</span>
+                                            <span className="status-badge approved"><CheckCircle2 size={11} /> Approved</span>
+                                        </div>
+                                        {p.organizationName && (
+                                            <div className="small" style={{ marginBottom: 4, fontWeight: 600 }}>{p.organizationName}</div>
+                                        )}
+                                        <div style={{ marginBottom: 4 }}>
+                                            <CopyAddress address={p.wallet} label="Wallet" />
+                                        </div>
+                                        <CopyAddress address={p.pubkey} label="PDA" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        {approvedList.length > DEFAULT_VISIBLE && (
+                            <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllApproved(!showAllApproved)}>
+                                {showAllApproved
+                                    ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
+                                    : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({approvedList.length})</>}
+                            </button>
+                        )}
+                    </>
                 )}
             </div>
         </div>

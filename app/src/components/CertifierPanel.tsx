@@ -38,7 +38,6 @@ export function CertifierPanel() {
     const { toast } = useToast();
 
     const [working, setWorking] = useState(false);
-    const [certificateId, setCertificateId] = useState("");
     const [showAllIngredients, setShowAllIngredients] = useState(false);
     const [showAllBatches, setShowAllBatches] = useState(false);
 
@@ -85,9 +84,7 @@ export function CertifierPanel() {
     }
 
     async function certify(batchPubkey: any) {
-        if (!certificateId) {
-            return toast("error", "Missing field", "Enter a certificate ID.");
-        }
+        const certificateId = `CERT-${Date.now()}`;
 
         setWorking(true);
 
@@ -95,7 +92,6 @@ export function CertifierPanel() {
             await issueCertificate(batchPubkey, certificateId);
             toast("success", "Batch certified", `Certificate ${certificateId} issued on-chain.`);
             await refreshBatches();
-            setCertificateId("");
         } catch (e: any) {
             console.error(e);
             const msg = e?.message ?? "";
@@ -201,25 +197,14 @@ export function CertifierPanel() {
             <div className="card">
                 <h2 className="section-heading">Issue Halal Certificate</h2>
                 <p className="section-sub">
-                    Issue an on-chain halal certificate for a feed batch. Enter a certificate ID
-                    and select the batch to certify. This action is permanent and publicly verifiable.
+                    Issue an on-chain halal certificate for a feed batch. Select the batch to certify
+                    and a unique Certificate ID will be generated automatically. This action is permanent and publicly verifiable.
                 </p>
 
                 <div className="hr" />
 
-                <div>
-                    <div className="label">Certificate ID</div>
-                    <input
-                        className="app-input"
-                        placeholder="Enter certificate ID (e.g. CERT-001)"
-                        value={certificateId}
-                        onChange={(e) => setCertificateId(e.target.value)}
-                    />
-                </div>
-
-                <div className="hr" />
-
                 <h4>Pending Batches</h4>
+                <p className="small" style={{ marginBottom: 8, opacity: 0.6 }}>A unique Certificate ID will be auto-generated when you certify a batch.</p>
 
                 {pendingBatches.length === 0 && (
                     <div className="hint-box" style={{ marginTop: 8 }}>
@@ -243,7 +228,7 @@ export function CertifierPanel() {
                             </div>
                             <button
                                 className="green-btn"
-                                disabled={working || !certificateId}
+                                disabled={working}
                                 onClick={() => certify(batch.pubkey)}
                             >
                                 <Award size={14} />
