@@ -10,6 +10,7 @@ import {
     ChevronDown,
     ChevronUp,
     ChevronRight,
+    Building2,
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useBatches } from "../solana/useBatches";
@@ -213,41 +214,65 @@ export function ManufacturerPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10 }}>
-                    {visibleBatches.map((b) => (
-                        <div key={b.pubkey.toBase58()} className="item-card">
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                                <div>
-                                    <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                    <div className="small" style={{ marginTop: 2 }}>Batch ID: {b.batchId}</div>
+                    {visibleBatches.map((b) => {
+                        const pk = b.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                        <ChevronRight 
+                                            size={14} 
+                                            style={{ 
+                                                transition: "transform 0.2s", 
+                                                transform: isExpanded ? "rotate(90deg)" : "none",
+                                                cursor: "pointer",
+                                                marginTop: "4px"
+                                            }} 
+                                            onClick={() => toggleExpanded(pk)} 
+                                        />
+                                        <div>
+                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
+                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {b.batchId}</div>
+                                            {b.manufacturerOrgName && (
+                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
+                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                    {b.manufacturerOrgName}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <span className={`status-badge ${b.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
+                                        {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                    </span>
                                 </div>
-                                <span className={`status-badge ${b.certified ? "approved" : "pending"}`}>
-                                    {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
-                                </span>
-                            </div>
-                            <div className="kv" style={{ marginTop: 8, fontSize: 12 }}>
-                                <div>Created</div>
-                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                    <Calendar size={11} style={{ opacity: 0.5 }} />
-                                    {formatDate(b.createdAt)}
-                                </div>
-                                {b.certifiedAt && (
-                                    <>
-                                        <div>Certified</div>
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        <div>Created</div>
                                         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                             <Calendar size={11} style={{ opacity: 0.5 }} />
-                                            {formatDate(b.certifiedAt)}
+                                            {formatDate(b.createdAt)}
                                         </div>
-                                    </>
+                                        {b.certifiedAt && (
+                                            <>
+                                                <div>Certified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                    {formatDate(b.certifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredients</div>
+                                        <div>{b.ingredientCount}</div>
+                                        <div>Batch PDA</div>
+                                        <div><CopyAddress address={pk} /></div>
+                                        <div>Manufacturer</div>
+                                        <div><CopyAddress address={b.manufacturerWallet} /></div>
+                                    </div>
                                 )}
-                                <div>Ingredients</div>
-                                <div>{b.ingredientCount}</div>
-                                <div>Batch PDA</div>
-                                <div><CopyAddress address={b.pubkey.toBase58()} /></div>
-                                <div>Manufacturer</div>
-                                <div><CopyAddress address={b.manufacturerWallet} /></div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {hasMore && (

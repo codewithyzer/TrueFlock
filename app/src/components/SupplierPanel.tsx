@@ -201,7 +201,7 @@ export function SupplierPanel() {
                                 )}
                                 <div>Ingredient PDA</div>
                                 <div><CopyAddress address={it.pubkey.toBase58()} /></div>
-                                <div>Supplier Wallet</div>
+                                <div>Supplier</div>
                                 <div><CopyAddress address={it.supplierWallet} /></div>
                             </div>
                         </div>

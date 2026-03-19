@@ -4,6 +4,7 @@ import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { participantPda, authorityPda, batchPda, certificatePda } from "./pdas";
+import { fetchProfileForParticipant } from "./useParticipantProfile";
 
 export type BatchRow = {
   pubkey: PublicKey;
@@ -11,6 +12,7 @@ export type BatchRow = {
   ingredientCount: number;
   certified: boolean;
   manufacturerWallet: string;
+  manufacturerOrgName: string | null;
   createdAt: number | null;
   certifiedAt: number | null;
 };
@@ -62,6 +64,7 @@ export function useBatches() {
           manufacturerWallet: manufacturerWalletPk
             ? manufacturerWalletPk.toBase58()
             : "—",
+          manufacturerOrgName: null, // filled below
           createdAt: createdAtNum,
           certifiedAt: null, // filled below
         };
@@ -86,6 +89,19 @@ export function useBatches() {
           }
         } catch {
           // certificate may not exist
+        }
+      }
+
+      // Fetch manufacturer org names
+      for (const row of rows) {
+        try {
+          if (row.manufacturerWallet !== "—") {
+            const pda = participantPda(new PublicKey(row.manufacturerWallet));
+            const name = await fetchProfileForParticipant(program, pda);
+            row.manufacturerOrgName = name;
+          }
+        } catch {
+          row.manufacturerOrgName = null;
         }
       }
 

@@ -25,6 +25,7 @@ import {
     ShieldCheck,
     Building2,
     Download,
+    ChevronRight,
 } from "lucide-react";
 import { useTraceBatch } from "../solana/useTraceBatch";
 import { useIngredients } from "../solana/useIngredients";
@@ -58,12 +59,13 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
     const [showAllBatch, setShowAllBatch] = useState(false);
     const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
     const [linkCopied, setLinkCopied] = useState(false);
-    const didAutoTrace = useRef(false);
+    const [expandedIngredients, setExpandedIngredients] = useState<Set<string>>(new Set());
+    const [expandedBatches, setExpandedBatches] = useState<Set<string>>(new Set());
 
-    // Auto-trace from URL param on first mount
+    // Auto-trace from URL param when it changes
     useEffect(() => {
-        if (initialBatchId && !didAutoTrace.current) {
-            didAutoTrace.current = true;
+        if (initialBatchId) {
+            setBatchId(initialBatchId);
             traceBatch(Number(initialBatchId));
         }
     }, [initialBatchId]);
@@ -111,6 +113,20 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
         }
         setLinkCopied(true);
         setTimeout(() => setLinkCopied(false), 1500);
+    }
+
+    function toggleExpandedIngredient(pubkey: string) {
+        const copy = new Set(expandedIngredients);
+        if (copy.has(pubkey)) copy.delete(pubkey);
+        else copy.add(pubkey);
+        setExpandedIngredients(copy);
+    }
+
+    function toggleExpandedBatch(pubkey: string) {
+        const copy = new Set(expandedBatches);
+        if (copy.has(pubkey)) copy.delete(pubkey);
+        else copy.add(pubkey);
+        setExpandedBatches(copy);
     }
 
     function traceFromBrowse(id: string) {
@@ -203,10 +219,15 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                 <div style={{ display: "grid", gap: 8 }}>
                     {visibleIngredients.map((it) => {
                         const statusKey = it.halalStatus;
+                        const pubkey = it.pubkey.toBase58();
+                        const isExpanded = expandedIngredients.has(pubkey);
                         return (
-                            <div key={it.pubkey.toBase58()} className="item-card">
+                            <div key={pubkey} className="item-card">
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                                    <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{it.name}</div>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, cursor: "pointer" }} onClick={() => toggleExpandedIngredient(pubkey)}>
+                                        <ChevronRight size={14} style={{ transition: "transform 0.2s", transform: isExpanded ? "rotate(90deg)" : "none" }} />
+                                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{it.name}</span>
+                                    </div>
                                     <span className={`status-badge ${statusKey === "Approved" ? "approved" : statusKey === "Pending" ? "pending" : "rejected"}`}>
                                         {statusKey === "Approved" && <CheckCircle2 size={11} />}
                                         {statusKey === "Pending" && <Clock size={11} />}
@@ -214,25 +235,27 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                         {statusKey}
                                     </span>
                                 </div>
-                                {it.description && <div className="small" style={{ marginTop: 4 }}>{it.description}</div>}
-                                <div className="kv" style={{ marginTop: 6, fontSize: 12 }}>
-                                    <div>ID</div><div>{it.ingredientId}</div>
-                                    {it.supplierOrgName && (<><div>Supplier Org</div><div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div></>)}
-                                    <div>Supplier</div><div><CopyAddress address={it.supplierWallet} /></div>
-                                    <div>Created</div>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                        <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.createdAt)}
+                                {it.description && <div className="small" style={{ marginTop: 4, opacity: 0.7 }}>{it.description}</div>}
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        <div>ID</div><div>{it.ingredientId}</div>
+                                        {it.supplierOrgName && (<><div>Supplier Org</div><div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div></>)}
+                                        <div>Supplier</div><div><CopyAddress address={it.supplierWallet} /></div>
+                                        <div>Created</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.createdAt)}
+                                        </div>
+                                        {it.verifiedAt && (
+                                            <>
+                                                <div>Verified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.verifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>PDA</div><div><CopyAddress address={pubkey} /></div>
                                     </div>
-                                    {it.verifiedAt && (
-                                        <>
-                                            <div>Verified</div>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.verifiedAt)}
-                                            </div>
-                                        </>
-                                    )}
-                                    <div>PDA</div><div><CopyAddress address={it.pubkey.toBase58()} /></div>
-                                </div>
+                                )}
                             </div>
                         );
                     })}
@@ -266,38 +289,79 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                 )}
 
                 <div style={{ display: "grid", gap: 8 }}>
-                    {visibleBatches.map((b) => (
-                        <div key={b.pubkey.toBase58()} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                            <div style={{ flex: 1 }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                    <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
-                                    <span className={`status-badge ${b.certified ? "approved" : "pending"}`}>
-                                        {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
-                                    </span>
+                    {visibleBatches.map((b) => {
+                        const pubkey = b.pubkey.toBase58();
+                        const isExpanded = expandedBatches.has(pubkey);
+                        return (
+                            <div key={pubkey} className="item-card">
+                                <div>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+                                            <ChevronRight 
+                                                size={14} 
+                                                style={{ 
+                                                    transition: "transform 0.2s", 
+                                                    transform: isExpanded ? "rotate(90deg)" : "none",
+                                                    cursor: "pointer"
+                                                }} 
+                                                onClick={() => toggleExpandedBatch(pubkey)} 
+                                            />
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
+                                        </div>
+                                        <span className={`status-badge ${b.certified ? "approved" : "pending"}`}>
+                                            {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap", marginLeft: 22 }}>
+                                        <span className="small" style={{ 
+                                            color: "#475569",
+                                            fontFamily: "monospace",
+                                            fontWeight: 600
+                                        }}>
+                                            Batch ID: {b.batchId}
+                                        </span>
+                                        {b.manufacturerOrgName && (
+                                            <span className="small" style={{ 
+                                                color: "#475569",
+                                                fontWeight: 500
+                                            }}>
+                                                <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                {b.manufacturerOrgName}
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
-                                <div className="kv" style={{ marginTop: 6, fontSize: 12 }}>
-                                    <div>Batch ID</div><div>{b.batchId}</div>
-                                    <div>Manufacturer</div><div><CopyAddress address={b.manufacturerWallet} /></div>
-                                    {b.createdAt && (
-                                        <>
-                                            <div>Created</div>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        <div>Ingredients</div><div>{b.ingredientCount}</div>
+                                        {b.manufacturerOrgName && (<><div>Manufacturer Org</div><div style={{ fontWeight: 600 }}>{b.manufacturerOrgName}</div></>)}
+                                        <div>Manufacturer</div><div><CopyAddress address={b.manufacturerWallet} /></div>
+                                        {b.createdAt && (
+                                            <>
+                                                <div>Created</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Batch PDA</div><div><CopyAddress address={pubkey} /></div>
+                                    </div>
+                                )}
+                                {isExpanded && (
+                                    <div style={{ marginTop: 8, display: "flex", justifyContent: "flex-end", marginLeft: 22 }}>
+                                        <button
+                                            className="green-btn"
+                                            style={{ padding: "6px 14px", fontSize: 12 }}
+                                            disabled={loading}
+                                            onClick={() => traceFromBrowse(b.batchId)}
+                                        >
+                                            <Search size={12} /> Trace
+                                        </button>
+                                    </div>
+                                )}
                             </div>
-                            <button
-                                className="green-btn"
-                                style={{ padding: "6px 14px", fontSize: 12 }}
-                                disabled={loading}
-                                onClick={() => traceFromBrowse(b.batchId)}
-                            >
-                                <Search size={12} /> Trace
-                            </button>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {batches.items.length > DEFAULT_VISIBLE && (
