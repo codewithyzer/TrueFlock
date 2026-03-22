@@ -74,7 +74,7 @@ export function useIngredients(options?: {
             const v = acc.createdAt ?? acc.created_at;
             if (!v) return null;
             const n = typeof v === "number" ? v : v.toNumber?.() ?? null;
-            return n && n > 0 ? n : null;
+            return n !== 0 ? n : null;
           })(),
           verifiedAt: (() => {
             const v = acc.verifiedAt ?? acc.verified_at;

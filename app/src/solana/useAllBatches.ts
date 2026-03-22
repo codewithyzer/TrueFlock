@@ -2,17 +2,22 @@ import { useCallback, useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
-import { participantPda } from "./pdas";
+import { participantPda, batchFlagPda, certificatePda } from "./pdas";
 import { fetchProfileForParticipant } from "./useParticipantProfile";
 
 export type BatchRow = {
   pubkey: PublicKey;
   batchId: string;
   certified: boolean;
+  certifiedAt: number | null;
   manufacturerWallet: string;
   manufacturerOrgName: string | null;
   createdAt: number | null;
   ingredientCount: number;
+  flagged: boolean;
+  flagCategory: string | null;
+  flagReason: string | null;
+  flaggedAt: number | null;
 };
 
 export function useAllBatches() {
@@ -45,6 +50,7 @@ export function useAllBatches() {
           pubkey: x.publicKey,
           batchId: acc.batchId?.toString() ?? "—",
           certified: acc.certified,
+          certifiedAt: null, // filled below
           manufacturerWallet:
             acc.manufacturerWallet?.toBase58() ??
             acc.manufacturer_wallet?.toBase58() ??
@@ -52,6 +58,10 @@ export function useAllBatches() {
           manufacturerOrgName: null,
           createdAt: createdAtNum,
           ingredientCount: Array.isArray(ingredients) ? ingredients.length : 0,
+          flagged: false,
+          flagCategory: null,
+          flagReason: null,
+          flaggedAt: null,
         };
       });
 
@@ -72,6 +82,42 @@ export function useAllBatches() {
       for (const row of rows) {
         row.manufacturerOrgName = orgNameMap.get(row.manufacturerWallet) ?? null;
       }
+
+      // Fetch batch flags
+      await Promise.all(
+        rows.map(async (row: BatchRow) => {
+          try {
+            const flagPda = batchFlagPda(row.pubkey);
+            const flagAccount = await (program!.account as any).batchFlag.fetch(flagPda);
+            
+            row.flagged = true;
+            row.flagCategory = flagAccount.category as string;
+            row.flagReason = flagAccount.reason as string;
+            row.flaggedAt = flagAccount.flaggedAt as number;
+          } catch {
+            // No flag exists for this batch
+            row.flagged = false;
+            row.flagCategory = null;
+            row.flagReason = null;
+            row.flaggedAt = null;
+          }
+        })
+      );
+
+      // Fetch certificates for certified batches
+      await Promise.all(
+        rows.filter((row: BatchRow) => row.certified).map(async (row: BatchRow) => {
+          try {
+            const certPda = certificatePda(row.pubkey);
+            const cert = await (program!.account as any).certificate.fetch(certPda);
+            const ia = cert.issuedAt ?? cert.issued_at;
+            row.certifiedAt = ia ? (typeof ia === "number" ? ia : ia.toNumber?.() ?? null) : null;
+          } catch {
+            // certificate may not exist
+            row.certifiedAt = null;
+          }
+        })
+      );
 
       setItems(rows);
     } finally {

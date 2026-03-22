@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { PublicKey } from "@solana/web3.js";
 import {
     Plus,
@@ -11,9 +11,12 @@ import {
     ChevronUp,
     ChevronRight,
     Building2,
+    AlertTriangle,
+    XCircle,
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useBatches } from "../solana/useBatches";
+import { useParticipant } from "../solana/useParticipant";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 
@@ -28,9 +31,14 @@ function formatDate(unix: number | null | undefined): string {
 const DEFAULT_VISIBLE = 3;
 
 export function ManufacturerPanel() {
+    const participant = useParticipant();
     const ingredients = useIngredients();
     const batches = useBatches();
     const { toast } = useToast();
+
+    const isManufacturerApproved = useMemo(() => {
+        return participant.exists && participant.role === "Manufacturer" && participant.approval === "Approved";
+    }, [participant.exists, participant.role, participant.approval]);
 
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [showAll, setShowAll] = useState(false);
@@ -84,11 +92,24 @@ export function ManufacturerPanel() {
         <div className="grid">
             {/* Create Batch */}
             <div className="card">
-                <h1 className="page-title">Create Feed Batch</h1>
+                <h1 className="page-title">Manufacturer Panel</h1>
                 <p className="section-sub">
-                    Combine verified halal ingredients into a new feed batch record.
-                    Only ingredients with Approved halal status can be selected.
+                    Create feed batches by combining verified halal ingredients.
+                    Monitor and manage your batch production records.
                 </p>
+
+                <div className="hr" />
+
+                <div className="kv">
+                    <div>Manufacturer PDA</div>
+                    <div>{participant.exists ? <CopyAddress address={participant.pda?.toBase58() || ""} /> : "---"}</div>
+                    <div>Access</div>
+                    <div>
+                        {isManufacturerApproved
+                            ? <span className="status-badge approved"><CheckCircle2 size={11} /> Approved Manufacturer</span>
+                            : <span className="status-badge rejected"><XCircle size={11} /> Not approved</span>}
+                    </div>
+                </div>
 
                 <div className="hr" />
 
@@ -142,14 +163,6 @@ export function ManufacturerPanel() {
                                                     <div className="small" style={{ marginBottom: 6, lineHeight: 1.4 }}>{it.description}</div>
                                                 )}
                                                 <div className="kv" style={{ fontSize: 12 }}>
-                                                    <div>Ingredient ID</div>
-                                                    <div>{it.ingredientId}</div>
-                                                    {it.supplierOrgName && (
-                                                        <>
-                                                            <div>Supplier Org</div>
-                                                            <div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div>
-                                                        </>
-                                                    )}
                                                     <div>Status</div>
                                                     <div>
                                                         <span className="status-badge approved" style={{ fontSize: 11 }}>
@@ -161,6 +174,14 @@ export function ManufacturerPanel() {
                                                         <Calendar size={10} style={{ opacity: 0.5 }} />
                                                         {formatDate(it.createdAt)}
                                                     </div>
+                                                    <div>Ingredient ID</div>
+                                                    <div>{it.ingredientId}</div>
+                                                    {it.supplierOrgName && (
+                                                        <>
+                                                            <div>Supplier Org</div>
+                                                            <div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div>
+                                                        </>
+                                                    )}
                                                     {it.verifiedAt && (
                                                         <>
                                                             <div>Verified</div>
@@ -242,12 +263,22 @@ export function ManufacturerPanel() {
                                             )}
                                         </div>
                                     </div>
-                                    <span className={`status-badge ${b.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
-                                        {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                    <span className={`status-badge ${b.flagged ? "rejected" : b.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
+                                        {b.flagged ? <><AlertTriangle size={11} /> Flagged</> : b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
                                     </span>
                                 </div>
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {b.flagged && (
+                                            <>
+                                                <div>Flag Reason</div>
+                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{b.flagReason}</div>
+                                                <div>Flagged At</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.flaggedAt)}
+                                                </div>
+                                            </>
+                                        )}
                                         <div>Created</div>
                                         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                             <Calendar size={11} style={{ opacity: 0.5 }} />

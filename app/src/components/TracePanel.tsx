@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import QRCode from "qrcode";
 import {
     Search,
@@ -308,8 +308,8 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                             />
                                             <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
                                         </div>
-                                        <span className={`status-badge ${b.certified ? "approved" : "pending"}`}>
-                                            {b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                        <span className={`status-badge ${b.flagged ? "rejected" : b.certified ? "approved" : "pending"}`}>
+                                            {b.flagged ? <><AlertTriangle size={11} /> Flagged</> : b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
                                         </span>
                                     </div>
                                     <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap", marginLeft: 22 }}>
@@ -341,6 +341,16 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 <div>Created</div>
                                                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                                     <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        {b.flagged && (
+                                            <>
+                                                <div>Flag Reason</div>
+                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{b.flagReason}</div>
+                                                <div>Flagged At</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.flaggedAt)}
                                                 </div>
                                             </>
                                         )}

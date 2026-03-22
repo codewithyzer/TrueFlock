@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { PublicKey } from "@solana/web3.js";
 import {
     CheckCircle2,
     XCircle,
@@ -7,15 +8,21 @@ import {
     Loader2,
     Info,
     Calendar,
-    ChevronDown,
     ChevronUp,
+    ChevronRight,
+    Flag,
+    AlertTriangle,
+    Building2,
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useVerifyIngredient } from "../solana/useVerifyIngredient";
 import { useAllBatches } from "../solana/useAllBatches";
 import { useIssueCertificate } from "../solana/useIssueCertificate";
+import { useFlagBatch } from "../solana/useFlagBatch";
+import { useParticipant } from "../solana/useParticipant";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
+import { BATCH_FLAG_CATEGORIES, FLAG_CATEGORY_LABELS, FLAG_CATEGORY_OPTIONS } from "../types/flags";
 
 function formatDate(unix: number | null | undefined): string {
     if (!unix) return "—";
@@ -28,18 +35,45 @@ function formatDate(unix: number | null | undefined): string {
 const DEFAULT_VISIBLE = 3;
 
 export function CertifierPanel() {
+    const participant = useParticipant();
     const { items, loading, refresh } = useIngredients({
         onlyPending: true,
     });
-
     const { verifyIngredient } = useVerifyIngredient();
     const { items: batches, refresh: refreshBatches } = useAllBatches();
     const { issueCertificate } = useIssueCertificate();
+    const { flagBatch, loading: flagLoading } = useFlagBatch();
     const { toast } = useToast();
 
+    const isCertifierApproved = useMemo(() => {
+        return participant.exists && participant.role === "Certifier" && participant.approval === "Approved";
+    }, [participant.exists, participant.role, participant.approval]);
+
     const [working, setWorking] = useState(false);
-    const [showAllIngredients, setShowAllIngredients] = useState(false);
-    const [showAllBatches, setShowAllBatches] = useState(false);
+    const [ingredientsPage, setIngredientsPage] = useState(1);
+    const [pendingBatchesPage, setPendingBatchesPage] = useState(1);
+    const [certifiedBatchesPage, setCertifiedBatchesPage] = useState(1);
+    const [flaggingBatch, setFlaggingBatch] = useState<string | null>(null);
+    const [flagCategory, setFlagCategory] = useState<string>(BATCH_FLAG_CATEGORIES[0]);
+    const [flagReason, setFlagReason] = useState("");
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+    function toggleExpanded(pk: string) {
+        const copy = new Set(expanded);
+        if (copy.has(pk)) copy.delete(pk);
+        else copy.add(pk);
+        setExpanded(copy);
+    }
+
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
 
     async function approve(pubkey: any) {
         setWorking(true);
@@ -106,17 +140,62 @@ export function CertifierPanel() {
         setWorking(false);
     }
 
+    async function handleFlagBatch(batchPubkey: string, category: string, reason: string) {
+        if (!reason.trim()) {
+            toast("error", "Missing reason", "Please provide a reason for flagging this batch.");
+            return;
+        }
+
+        // Combine category and reason for on-chain storage
+        const categoryLabel = FLAG_CATEGORY_LABELS[category as keyof typeof FLAG_CATEGORY_LABELS] || category;
+        const combinedReason = `[${categoryLabel}] ${reason}`;
+
+        try {
+            const tx = await flagBatch(new PublicKey(batchPubkey), combinedReason);
+            if (tx) {
+                toast("success", "Batch flagged", "The batch has been flagged successfully.");
+                await refreshBatches();
+                setFlaggingBatch(null);
+                setFlagCategory(BATCH_FLAG_CATEGORIES[0]);
+                setFlagReason("");
+            }
+        } catch (e: any) {
+            console.error(e);
+            const msg = e?.message ?? "";
+            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
+                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+                await refreshBatches();
+            } else {
+                toast("error", "Flag failed", msg);
+            }
+        }
+    }
+
     const pendingBatches = batches.filter((b) => !b.certified);
+    const certifiedBatches = batches.filter((b) => b.certified);
 
     return (
         <div className="grid">
             {/* Ingredient Verification */}
             <div className="card">
-                <h1 className="page-title">Ingredient Verification</h1>
+                <h1 className="page-title">Certifier Panel</h1>
                 <p className="section-sub">
-                    Review pending ingredient submissions from Suppliers. Approve or reject each
-                    ingredient's halal status. Decisions are recorded permanently on-chain.
+                    Review ingredient submissions and manage batch certifications.
+                    Verify halal compliance and issue certificates for approved batches.
                 </p>
+
+                <div className="hr" />
+
+                <div className="kv">
+                    <div>Certifier PDA</div>
+                    <div>{participant.exists ? <CopyAddress address={participant.pda?.toBase58() || ""} /> : "---"}</div>
+                    <div>Access</div>
+                    <div>
+                        {isCertifierApproved
+                            ? <span className="status-badge approved"><CheckCircle2 size={11} /> Approved Certifier</span>
+                            : <span className="status-badge rejected"><XCircle size={11} /> Not approved</span>}
+                    </div>
+                </div>
 
                 <div className="hr" />
 
@@ -134,62 +213,100 @@ export function CertifierPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10 }}>
-                    {(showAllIngredients ? items : items.slice(0, DEFAULT_VISIBLE)).map((item) => (
-                        <div key={item.pubkey.toBase58()} className="item-card">
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
-                                <div>
-                                    <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{item.name}</div>
-                                    <div className="small" style={{ marginTop: 2 }}>ID: {item.ingredientId}</div>
+                    {getPaginatedItems(items, ingredientsPage).map((item) => {
+                        const pk = item.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                        <ChevronRight 
+                                            size={14} 
+                                            style={{ 
+                                                transition: "transform 0.2s", 
+                                                transform: isExpanded ? "rotate(90deg)" : "none",
+                                                cursor: "pointer",
+                                                marginTop: "4px"
+                                            }} 
+                                            onClick={() => toggleExpanded(pk)} 
+                                        />
+                                        <div>
+                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{item.name}</div>
+                                            <div className="small" style={{ marginTop: 2 }}>ID: {item.ingredientId}</div>
+                                        </div>
+                                    </div>
+                                    <span className="status-badge pending" style={{ marginTop: "4px" }}>
+                                        <Clock size={11} /> Pending
+                                    </span>
                                 </div>
-                                <span className="status-badge pending"><Clock size={11} /> Pending</span>
+                                {isExpanded && (
+                                    <>
+                                        {item.description && (
+                                            <div className="small" style={{ margin: "8px 0", lineHeight: 1.4 }}>{item.description}</div>
+                                        )}
+                                        <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                            <div>Created</div>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                {formatDate(item.createdAt)}
+                                            </div>
+                                            <div>Ingredient PDA</div>
+                                            <div><CopyAddress address={pk} /></div>
+                                            <div>Supplier Wallet</div>
+                                            <div><CopyAddress address={item.supplierWallet} /></div>
+                                        </div>
+                                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+                                            <button
+                                                className="green-btn"
+                                                disabled={working}
+                                                onClick={() => approve(item.pubkey)}
+                                            >
+                                                <CheckCircle2 size={14} />
+                                                Approve
+                                            </button>
+                                            <button
+                                                className="roleBtn"
+                                                style={{ width: "auto", textAlign: "center" }}
+                                                disabled={working}
+                                                onClick={() => reject(item.pubkey)}
+                                            >
+                                                <XCircle size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+                                                Reject
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
                             </div>
-                            {item.description && (
-                                <div className="small" style={{ marginBottom: 8 }}>{item.description}</div>
-                            )}
-                            <div className="kv" style={{ fontSize: 12, marginBottom: 10 }}>
-                                <div>Created</div>
-                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                    <Calendar size={11} style={{ opacity: 0.5 }} />
-                                    {formatDate(item.createdAt)}
-                                </div>
-                                <div>Ingredient PDA</div>
-                                <div><CopyAddress address={item.pubkey.toBase58()} /></div>
-                                <div>Supplier Wallet</div>
-                                <div><CopyAddress address={item.supplierWallet} /></div>
-                            </div>
-                            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                                <button
-                                    className="green-btn"
-                                    disabled={working}
-                                    onClick={() => approve(item.pubkey)}
-                                >
-                                    <CheckCircle2 size={14} />
-                                    Approve
-                                </button>
-                                <button
-                                    className="roleBtn"
-                                    style={{ width: "auto", textAlign: "center" }}
-                                    disabled={working}
-                                    onClick={() => reject(item.pubkey)}
-                                >
-                                    <XCircle size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />
-                                    Reject
-                                </button>
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {items.length > DEFAULT_VISIBLE && (
-                    <button
-                        className="roleBtn"
-                        style={{ width: "auto", marginTop: 10 }}
-                        onClick={() => setShowAllIngredients(!showAllIngredients)}
-                    >
-                        {showAllIngredients
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({items.length})</>}
-                    </button>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {ingredientsPage} of {getTotalPages(items)} ({items.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={ingredientsPage === 1}
+                                onClick={() => setIngredientsPage(ingredientsPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={ingredientsPage === getTotalPages(items)}
+                                onClick={() => setIngredientsPage(ingredientsPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
 
@@ -214,42 +331,329 @@ export function CertifierPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
-                    {(showAllBatches ? pendingBatches : pendingBatches.slice(0, DEFAULT_VISIBLE)).map((batch) => (
-                        <div key={batch.pubkey.toBase58()} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                            <div>
-                                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
-                                <div className="kv" style={{ marginTop: 6, fontSize: 12 }}>
-                                    <div>Batch PDA</div>
-                                    <div><CopyAddress address={batch.pubkey.toBase58()} /></div>
-                                    <div>Manufacturer</div>
-                                    <div><CopyAddress address={batch.manufacturerWallet} /></div>
+                    {getPaginatedItems(pendingBatches, pendingBatchesPage).map((batch) => {
+                        const pk = batch.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                        <ChevronRight 
+                                            size={14} 
+                                            style={{ 
+                                                transition: "transform 0.2s", 
+                                                transform: isExpanded ? "rotate(90deg)" : "none",
+                                                cursor: "pointer",
+                                                marginTop: "4px"
+                                            }} 
+                                            onClick={() => toggleExpanded(pk)} 
+                                        />
+                                        <div>
+                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
+                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
+                                            {batch.manufacturerOrgName && (
+                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
+                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                    {batch.manufacturerOrgName}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <span className="status-badge pending" style={{ marginTop: "4px" }}>
+                                        <Clock size={11} /> Pending
+                                    </span>
                                 </div>
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {batch.createdAt && (
+                                            <>
+                                                <div>Created</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                    {formatDate(batch.createdAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredients</div>
+                                        <div>{batch.ingredientCount}</div>
+                                        <div>Batch PDA</div>
+                                        <div><CopyAddress address={pk} /></div>
+                                        <div>Manufacturer</div>
+                                        <div><CopyAddress address={batch.manufacturerWallet} /></div>
+                                    </div>
+                                )}
+                                {isExpanded && (
+                                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                                        <button
+                                            className="green-btn"
+                                            disabled={working}
+                                            onClick={() => certify(batch.pubkey)}
+                                        >
+                                            <Award size={14} />
+                                            Certify
+                                        </button>
+                                    </div>
+                                )}
                             </div>
-                            <button
-                                className="green-btn"
-                                disabled={working}
-                                onClick={() => certify(batch.pubkey)}
-                            >
-                                <Award size={14} />
-                                Certify
-                            </button>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {pendingBatches.length > DEFAULT_VISIBLE && (
-                    <button
-                        className="roleBtn"
-                        style={{ width: "auto", marginTop: 10 }}
-                        onClick={() => setShowAllBatches(!showAllBatches)}
-                    >
-                        {showAllBatches
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({pendingBatches.length})</>}
-                    </button>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {pendingBatchesPage} of {getTotalPages(pendingBatches)} ({pendingBatches.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={pendingBatchesPage === 1}
+                                onClick={() => setPendingBatchesPage(pendingBatchesPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={pendingBatchesPage === getTotalPages(pendingBatches)}
+                                onClick={() => setPendingBatchesPage(pendingBatchesPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
-        </div>
+
+            {/* Flag Certified Batches */}
+            <div className="card">
+                <h2 className="section-heading">Flag Certified Batches</h2>
+                <p className="section-sub">
+                    Flag certified batches that have issues or require investigation. This creates a permanent
+                    record without modifying the original batch data.
+                </p>
+
+                <div className="hr" />
+
+                <h4>Certified Batches</h4>
+                <p className="small" style={{ marginBottom: 8, opacity: 0.6 }}>Select a category and provide a reason for flagging.</p>
+
+                {certifiedBatches.length === 0 && (
+                    <div className="hint-box" style={{ marginTop: 8 }}>
+                        <Info size={14} />
+                        <span>No certified batches available for flagging.</span>
+                    </div>
+                )}
+
+                <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
+                    {getPaginatedItems(certifiedBatches, certifiedBatchesPage).map((batch) => {
+                        const pk = batch.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                        <ChevronRight 
+                                            size={14} 
+                                            style={{ 
+                                                transition: "transform 0.2s", 
+                                                transform: isExpanded ? "rotate(90deg)" : "none",
+                                                cursor: "pointer",
+                                                marginTop: "4px"
+                                            }} 
+                                            onClick={() => toggleExpanded(pk)} 
+                                        />
+                                        <div>
+                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
+                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
+                                            {batch.manufacturerOrgName && (
+                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
+                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                    {batch.manufacturerOrgName}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <span className={`status-badge ${batch.flagged ? "rejected" : batch.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
+                                        {batch.flagged ? <><AlertTriangle size={11} /> Flagged</> : batch.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                    </span>
+                                </div>
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {batch.flagged && (
+                                            <>
+                                                <div>Flag Reason</div>
+                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{batch.flagReason}</div>
+                                                <div>Flagged At</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(batch.flaggedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        {batch.createdAt && (
+                                            <>
+                                                <div>Created</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                    {formatDate(batch.createdAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        {batch.certifiedAt && (
+                                            <>
+                                                <div>Certified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                    {formatDate(batch.certifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredients</div>
+                                        <div>{batch.ingredientCount}</div>
+                                        <div>Batch PDA</div><div><CopyAddress address={pk} /></div>
+                                        <div>Manufacturer</div>
+                                        <div><CopyAddress address={batch.manufacturerWallet} /></div>
+                                    </div>
+                                )}
+                                {isExpanded && (
+                                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                                        <button
+                                            className="green-btn"
+                                            disabled={working || batch.flagged}
+                                            onClick={() => setFlaggingBatch(batch.pubkey.toBase58())}
+                                            style={{ backgroundColor: batch.flagged ? "#94a3b8" : undefined }}
+                                        >
+                                            <Flag size={14} style={{ verticalAlign: "-3px", marginRight: 4 }} />
+                                            {batch.flagged ? "Flagged" : "Flag Batch"}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {certifiedBatches.length > DEFAULT_VISIBLE && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {certifiedBatchesPage} of {getTotalPages(certifiedBatches)} ({certifiedBatches.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={certifiedBatchesPage === 1}
+                                onClick={() => setCertifiedBatchesPage(certifiedBatchesPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={certifiedBatchesPage === getTotalPages(certifiedBatches)}
+                                onClick={() => setCertifiedBatchesPage(certifiedBatchesPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+        {/* Flag Batch Dialog */}
+        {flaggingBatch && (
+            <div style={{ 
+                position: "fixed", 
+                top: 0, left: 0, right: 0, bottom: 0, 
+                backgroundColor: "rgba(0,0,0,0.5)", 
+                display: "flex", alignItems: "center", justifyContent: "center",
+                zIndex: 1000 
+            }}>
+                <div style={{ 
+                    backgroundColor: "white", 
+                    padding: 24, 
+                    borderRadius: 8, 
+                    maxWidth: 450, 
+                    width: "90%",
+                    boxShadow: "0 4px 20px rgba(0,0,0,0.15)"
+                }}>
+                    <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 600 }}>
+                        <Flag size={16} style={{ verticalAlign: "-2px", marginRight: 8 }} />
+                        Flag Batch
+                    </h3>
+                    <p style={{ margin: "0 0 16px 0", color: "#64748b", fontSize: 14 }}>
+                        Please select a category and provide a reason for flagging this batch. This will be recorded permanently on-chain.
+                    </p>
+                    
+                    <div style={{ marginBottom: 16 }}>
+                        <label style={{ display: "block", marginBottom: 4, fontSize: 14, fontWeight: 500 }}>Category</label>
+                        <select
+                            value={flagCategory}
+                            onChange={(e) => setFlagCategory(e.target.value)}
+                            style={{ 
+                                width: "100%",
+                                padding: "8px 12px",
+                                border: "1px solid #e2e8f0",
+                                borderRadius: "6px",
+                                fontSize: 14,
+                                backgroundColor: "white",
+                            }}
+                        >
+                            {FLAG_CATEGORY_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div style={{ marginBottom: 16 }}>
+                        <label style={{ display: "block", marginBottom: 4, fontSize: 14, fontWeight: 500 }}>Reason</label>
+                        <textarea
+                            value={flagReason}
+                            onChange={(e) => setFlagReason(e.target.value)}
+                            placeholder="Enter detailed reason for flagging..."
+                            style={{ 
+                                width: "100%", 
+                                height: 80, 
+                                padding: 8, 
+                                border: "1px solid #e2e8f0", 
+                                borderRadius: 4, 
+                                fontSize: 14,
+                                resize: "vertical",
+                                fontFamily: "inherit"
+                            }}
+                        />
+                    </div>
+
+                    <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
+                        <button
+                            className="roleBtn"
+                            onClick={() => {
+                                setFlaggingBatch(null);
+                                setFlagCategory(BATCH_FLAG_CATEGORIES[0]);
+                                setFlagReason("");
+                            }}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            className="roleBtn"
+                            onClick={() => flaggingBatch && handleFlagBatch(flaggingBatch, flagCategory, flagReason)}
+                            disabled={!flagReason.trim() || flagLoading}
+                        >
+                            <Flag size={14} style={{ verticalAlign: "-3px", marginRight: 4 }} />
+                            Flag Batch
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
+    </div>
     );
 }

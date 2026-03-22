@@ -10,6 +10,7 @@ import {
     Calendar,
     ChevronDown,
     ChevronUp,
+    ChevronRight,
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
@@ -38,6 +39,14 @@ export function SupplierPanel() {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [showAll, setShowAll] = useState(false);
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+    function toggleExpanded(pk: string) {
+        const copy = new Set(expanded);
+        if (copy.has(pk)) copy.delete(pk);
+        else copy.add(pk);
+        setExpanded(copy);
+    }
 
     const visibleItems = showAll ? ingredients.items : ingredients.items.slice(0, DEFAULT_VISIBLE);
     const hasMore = ingredients.items.length > DEFAULT_VISIBLE;
@@ -165,47 +174,64 @@ export function SupplierPanel() {
                 )}
 
                 <div style={{ display: "grid", gap: 10 }}>
-                    {visibleItems.map((it) => (
-                        <div key={it.pubkey.toBase58()} className="item-card">
-                            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                                <div>
-                                    <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{it.name}</div>
-                                    <div className="small" style={{ marginTop: 2 }}>ID: {it.ingredientId}</div>
+                    {visibleItems.map((it) => {
+                        const pk = it.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                        <ChevronRight 
+                                            size={14} 
+                                            style={{ 
+                                                transition: "transform 0.2s", 
+                                                transform: isExpanded ? "rotate(90deg)" : "none",
+                                                cursor: "pointer",
+                                                marginTop: "4px"
+                                            }} 
+                                            onClick={() => toggleExpanded(pk)} 
+                                        />
+                                        <div>
+                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{it.name}</div>
+                                            <div className="small" style={{ marginTop: 2 }}>ID: {it.ingredientId}</div>
+                                        </div>
+                                    </div>
+                                    <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`} style={{ marginTop: "4px" }}>
+                                        {it.halalStatus === "Approved" && <><CheckCircle2 size={11} /> Approved</>}
+                                        {it.halalStatus === "Pending" && <><Clock size={11} /> Pending</>}
+                                        {it.halalStatus !== "Approved" && it.halalStatus !== "Pending" && <><XCircle size={11} /> Rejected</>}
+                                    </span>
                                 </div>
-                                <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`}>
-                                    {it.halalStatus === "Approved" && <CheckCircle2 size={11} />}
-                                    {it.halalStatus === "Pending" && <Clock size={11} />}
-                                    {it.halalStatus !== "Approved" && it.halalStatus !== "Pending" && <XCircle size={11} />}
-                                    {it.halalStatus}
-                                </span>
-                            </div>
-
-                            <div className="small" style={{ marginTop: 6 }}>
-                                {it.description}
-                            </div>
-
-                            <div className="kv" style={{ marginTop: 8, fontSize: 12 }}>
-                                <div>Created</div>
-                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                    <Calendar size={11} style={{ opacity: 0.5 }} />
-                                    {formatDate(it.createdAt)}
-                                </div>
-                                {it.verifiedAt && (
+                                {isExpanded && (
                                     <>
-                                        <div>Verified</div>
-                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                            <Calendar size={11} style={{ opacity: 0.5 }} />
-                                            {formatDate(it.verifiedAt)}
+                                        {it.description && (
+                                            <div className="small" style={{ margin: "8px 0", lineHeight: 1.4 }}>{it.description}</div>
+                                        )}
+                                        <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                            <div>Created</div>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                {formatDate(it.createdAt)}
+                                            </div>
+                                            {it.verifiedAt && (
+                                                <>
+                                                    <div>Verified</div>
+                                                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                        <Calendar size={11} style={{ opacity: 0.5 }} />
+                                                        {formatDate(it.verifiedAt)}
+                                                    </div>
+                                                </>
+                                            )}
+                                            <div>Ingredient PDA</div>
+                                            <div><CopyAddress address={pk} /></div>
+                                            <div>Supplier</div>
+                                            <div><CopyAddress address={it.supplierWallet} /></div>
                                         </div>
                                     </>
                                 )}
-                                <div>Ingredient PDA</div>
-                                <div><CopyAddress address={it.pubkey.toBase58()} /></div>
-                                <div>Supplier</div>
-                                <div><CopyAddress address={it.supplierWallet} /></div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {hasMore && (

@@ -32,7 +32,7 @@ export function ingredientPda(supplier: PublicKey, ingredientId: BN) {
 
 export function profilePda(participantKey: PublicKey) {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from("profile"), participantKey.toBuffer()],
+    [Buffer.from("participant_profile"), participantKey.toBuffer()],
     PROGRAM_ID
   )[0];
 }
@@ -58,6 +58,13 @@ export function certificatePda(batchKey: PublicKey) {
 export function distributionPda(batchKey: PublicKey) {
   return PublicKey.findProgramAddressSync(
     [Buffer.from("distribution"), batchKey.toBuffer()],
+    PROGRAM_ID
+  )[0];
+}
+
+export function batchFlagPda(batchKey: PublicKey) {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("batch_flag"), batchKey.toBuffer()],
     PROGRAM_ID
   )[0];
 }

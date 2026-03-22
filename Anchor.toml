@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-trueflock = "AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU"
+trueflock = "4UaaemazTdreX4RUodXGcYwJMAHbu7xHv8d65YQ89QC6"
 
 [programs.devnet]
-trueflock = "AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU"
+trueflock = "4UaaemazTdreX4RUodXGcYwJMAHbu7xHv8d65YQ89QC6"
 
 [registry]
 url = "https://api.apr.dev"

@@ -3,7 +3,7 @@ import BN from "bn.js";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
-import { participantPda, authorityPda, batchPda, certificatePda } from "./pdas";
+import { participantPda, authorityPda, batchPda, certificatePda, batchFlagPda } from "./pdas";
 import { fetchProfileForParticipant } from "./useParticipantProfile";
 
 export type BatchRow = {
@@ -11,6 +11,9 @@ export type BatchRow = {
   batchId: string;
   ingredientCount: number;
   certified: boolean;
+  flagged: boolean;
+  flagReason?: string;
+  flaggedAt?: number;
   manufacturerWallet: string;
   manufacturerOrgName: string | null;
   createdAt: number | null;
@@ -53,7 +56,8 @@ export function useBatches() {
         let createdAtNum: number | null = null;
         if (createdAtVal) {
           createdAtNum = typeof createdAtVal === "number" ? createdAtVal : createdAtVal.toNumber?.() ?? null;
-          if (createdAtNum && createdAtNum <= 0) createdAtNum = null;
+          // Only treat as invalid if it's exactly 0 (Unix epoch), not small positive numbers
+          if (createdAtNum === 0) createdAtNum = null;
         }
 
         return {
@@ -61,6 +65,9 @@ export function useBatches() {
           batchId: batchIdBn ? batchIdBn.toString(10) : "—",
           ingredientCount: acc.ingredients?.length ?? 0,
           certified: acc.certified ?? false,
+          flagged: false, // filled below
+          flagReason: undefined, // filled below
+          flaggedAt: undefined, // filled below
           manufacturerWallet: manufacturerWalletPk
             ? manufacturerWalletPk.toBase58()
             : "—",
@@ -89,6 +96,23 @@ export function useBatches() {
           }
         } catch {
           // certificate may not exist
+        }
+      }
+
+      // Fetch flag information for all batches
+      for (const row of rows) {
+        try {
+          const flagPda = batchFlagPda(row.pubkey);
+          const flag = await (program.account as any)["batchFlag"].fetchNullable(flagPda);
+          if (flag) {
+            row.flagged = true;
+            row.flagReason = flag.reason;
+            const fa = flag.flaggedAt ?? flag.flagged_at;
+            row.flaggedAt = fa ? (typeof fa === "number" ? fa : fa.toNumber?.() ?? null) : null;
+          }
+        } catch {
+          // flag may not exist
+          row.flagged = false;
         }
       }
 

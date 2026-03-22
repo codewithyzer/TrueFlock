@@ -1,5 +1,5 @@
 {
-  "address": "A4DXa7vXGg6cpd2QZvFxoGyuEqnTbMHSaFuBgMqkbfcf",
+  "address": "4UaaemazTdreX4RUodXGcYwJMAHbu7xHv8d65YQ89QC6",
   "metadata": {
     "name": "trueflock",
     "version": "0.1.0",
@@ -321,45 +321,43 @@
       ]
     },
     {
-      "name": "distribute_batch",
+      "name": "flag_batch",
       "discriminator": [
-        75,
-        80,
-        138,
-        222,
-        195,
-        82,
-        91,
-        34
+        38,
+        50,
+        159,
+        115,
+        68,
+        208,
+        3,
+        197
       ],
       "accounts": [
         {
-          "name": "distributor"
+          "name": "certifier"
         },
         {
           "name": "batch",
           "writable": true
         },
         {
-          "name": "distribution",
+          "name": "flag",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  100,
-                  105,
-                  115,
-                  116,
-                  114,
-                  105,
                   98,
-                  117,
+                  97,
                   116,
-                  105,
-                  111,
-                  110
+                  99,
+                  104,
+                  95,
+                  102,
+                  108,
+                  97,
+                  103
                 ]
               },
               {
@@ -370,7 +368,7 @@
           }
         },
         {
-          "name": "distributor_payer",
+          "name": "certifier_payer",
           "writable": true,
           "signer": true
         },
@@ -381,7 +379,7 @@
       ],
       "args": [
         {
-          "name": "destination",
+          "name": "reason",
           "type": "string"
         }
       ]
@@ -544,6 +542,18 @@
                 "kind": "const",
                 "value": [
                   112,
+                  97,
+                  114,
+                  116,
+                  105,
+                  99,
+                  105,
+                  112,
+                  97,
+                  110,
+                  116,
+                  95,
+                  112,
                   114,
                   111,
                   102,
@@ -646,6 +656,19 @@
       ]
     },
     {
+      "name": "BatchFlag",
+      "discriminator": [
+        242,
+        167,
+        230,
+        123,
+        20,
+        218,
+        15,
+        18
+      ]
+    },
+    {
       "name": "Certificate",
       "discriminator": [
         202,
@@ -656,19 +679,6 @@
         20,
         74,
         67
-      ]
-    },
-    {
-      "name": "Distribution",
-      "discriminator": [
-        176,
-        85,
-        17,
-        11,
-        13,
-        194,
-        18,
-        1
       ]
     },
     {
@@ -767,13 +777,8 @@
     },
     {
       "code": 6005,
-      "name": "NotOwner",
-      "msg": "Signer does not own this participant account"
-    },
-    {
-      "code": 6006,
       "name": "BatchNotCertified",
-      "msg": "Batch is not yet certified"
+      "msg": "Batch not certified"
     }
   ],
   "types": [
@@ -835,6 +840,38 @@
       }
     },
     {
+      "name": "BatchFlag",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "batch",
+            "type": "pubkey"
+          },
+          {
+            "name": "certifier_participant",
+            "type": "pubkey"
+          },
+          {
+            "name": "certifier_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "flagged_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Certificate",
       "type": {
         "kind": "struct",
@@ -862,38 +899,6 @@
           {
             "name": "is_revoked",
             "type": "bool"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "Distribution",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "batch",
-            "type": "pubkey"
-          },
-          {
-            "name": "distributor_participant",
-            "type": "pubkey"
-          },
-          {
-            "name": "distributor_wallet",
-            "type": "pubkey"
-          },
-          {
-            "name": "destination",
-            "type": "string"
-          },
-          {
-            "name": "distributed_at",
-            "type": "i64"
           },
           {
             "name": "bump",
@@ -1001,10 +1006,6 @@
             "type": "i64"
           },
           {
-            "name": "verified_at",
-            "type": "i64"
-          },
-          {
             "name": "bump",
             "type": "u8"
           }
@@ -1076,9 +1077,6 @@
           },
           {
             "name": "Certifier"
-          },
-          {
-            "name": "Distributor"
           }
         ]
       }

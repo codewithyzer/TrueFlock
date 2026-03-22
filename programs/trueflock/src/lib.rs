@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("AKrMMd8CeYaxgPXQ6zLW5ufAkkr2Hgp1YscsARB7kQhU");
+declare_id!("4UaaemazTdreX4RUodXGcYwJMAHbu7xHv8d65YQ89QC6");
 
 #[program]
 pub mod trueflock {
@@ -76,6 +76,7 @@ pub mod trueflock {
         ingredient.name = name;
         ingredient.description = description;
         ingredient.halal_status = HalalStatus::Pending;
+        ingredient.created_at = Clock::get()?.unix_timestamp;
         ingredient.bump = ctx.bumps.ingredient;
 
         emit!(AuditEvent {
@@ -108,6 +109,22 @@ pub mod trueflock {
         Ok(())
     }
 
+    pub fn set_participant_profile(ctx: Context<SetParticipantProfile>, organization_name: String) -> Result<()> {
+        let profile = &mut ctx.accounts.profile;
+        profile.participant = ctx.accounts.participant.key();
+        profile.organization_name = organization_name;
+        profile.bump = ctx.bumps.profile;
+
+        emit!(AuditEvent {
+            action: "set_participant_profile".to_string(),
+            actor: ctx.accounts.signer.key(),
+            related_account: ctx.accounts.participant.key(),
+            timestamp: Clock::get()?.unix_timestamp,
+        });
+
+        Ok(())
+    }
+
     pub fn create_batch(ctx: Context<CreateBatch>, batch_id: u64, ingredients: Vec<Pubkey>) -> Result<()> {
         // OPTIONAL: enforce only approved ingredients in v1 (skip for speed)
         let batch = &mut ctx.accounts.batch;
@@ -117,6 +134,7 @@ pub mod trueflock {
         batch.ingredients = ingredients;
         batch.certified = false;
         batch.certificate = None;
+        batch.created_at = Clock::get()?.unix_timestamp;
         batch.bump = ctx.bumps.batch;
 
         emit!(AuditEvent {
@@ -150,6 +168,30 @@ pub mod trueflock {
             action: "issue_certificate".to_string(),
             actor: ctx.accounts.certifier_payer.key(),
             related_account: ctx.accounts.certificate.key(),
+            timestamp: Clock::get()?.unix_timestamp,
+        });
+
+        Ok(())
+    }
+
+    pub fn flag_batch(ctx: Context<FlagBatch>, reason: String) -> Result<()> {
+        require!(
+            ctx.accounts.batch.certified,
+            TrueFlockError::BatchNotCertified
+        );
+
+        let flag = &mut ctx.accounts.flag;
+        flag.batch = ctx.accounts.batch.key();
+        flag.certifier_participant = ctx.accounts.certifier.key();
+        flag.certifier_wallet = ctx.accounts.certifier.wallet;
+        flag.reason = reason;
+        flag.flagged_at = Clock::get()?.unix_timestamp;
+        flag.bump = ctx.bumps.flag;
+
+        emit!(AuditEvent {
+            action: "flag_batch".to_string(),
+            actor: ctx.accounts.certifier_payer.key(),
+            related_account: ctx.accounts.batch.key(),
             timestamp: Clock::get()?.unix_timestamp,
         });
 
@@ -269,6 +311,25 @@ pub struct VerifyIngredient<'info> {
 }
 
 #[derive(Accounts)]
+pub struct SetParticipantProfile<'info> {
+    pub participant: Account<'info, Participant>,
+
+    #[account(
+        init,
+        payer = signer,
+        space = 8 + ParticipantProfile::INIT_SPACE,
+        seeds = [b"participant_profile", participant.key().as_ref()],
+        bump
+    )]
+    pub profile: Account<'info, ParticipantProfile>,
+
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
 #[instruction(batch_id: u64)]
 pub struct CreateBatch<'info> {
     #[account(
@@ -328,6 +389,32 @@ pub struct IssueCertificate<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct FlagBatch<'info> {
+    #[account(
+        constraint = certifier.role == Role::Certifier @ TrueFlockError::InvalidRole,
+        constraint = certifier.approval_status == ApprovalStatus::Approved @ TrueFlockError::NotApproved
+    )]
+    pub certifier: Account<'info, Participant>,
+
+    #[account(mut)]
+    pub batch: Account<'info, FeedBatch>,
+
+    #[account(
+        init,
+        payer = certifier_payer,
+        space = 8 + BatchFlag::INIT_SPACE,
+        seeds = [b"batch_flag", batch.key().as_ref()],
+        bump
+    )]
+    pub flag: Account<'info, BatchFlag>,
+
+    #[account(mut)]
+    pub certifier_payer: Signer<'info>,
+
+    pub system_program: Program<'info, System>,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct Authority {
@@ -346,6 +433,15 @@ pub struct Participant {
 
 #[account]
 #[derive(InitSpace)]
+pub struct ParticipantProfile {
+    pub participant: Pubkey,
+    #[max_len(100)]
+    pub organization_name: String,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
 pub struct Ingredient {
     pub supplier_participant: Pubkey,
     pub supplier_wallet: Pubkey,
@@ -355,6 +451,7 @@ pub struct Ingredient {
     #[max_len(500)]
     pub description: String,
     pub halal_status: HalalStatus,
+    pub created_at: i64,
     pub bump: u8,
 }
 
@@ -368,6 +465,7 @@ pub struct FeedBatch {
     pub ingredients: Vec<Pubkey>,
     pub certified: bool,
     pub certificate: Option<Pubkey>,
+    pub created_at: i64,
     pub bump: u8,
 }
 
@@ -381,6 +479,18 @@ pub struct Certificate {
     pub certificate_id: String,
     pub issued_at: i64,
     pub is_revoked: bool,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct BatchFlag {
+    pub batch: Pubkey,
+    pub certifier_participant: Pubkey,
+    pub certifier_wallet: Pubkey,
+    #[max_len(200)]
+    pub reason: String,
+    pub flagged_at: i64,
     pub bump: u8,
 }
 
@@ -405,6 +515,7 @@ pub enum HalalStatus {
     Rejected,
 }
 
+
 #[error_code]
 pub enum TrueFlockError {
     #[msg("Unauthorized access")]
@@ -417,4 +528,6 @@ pub enum TrueFlockError {
     IngredientNotApproved,
     #[msg("Batch already certified")]
     AlreadyCertified,
+    #[msg("Batch not certified")]
+    BatchNotCertified,
 }
