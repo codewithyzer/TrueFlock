@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 import { useProgram } from "./useProgram";
-import { participantPda, profilePda, distributionPda } from "./pdas";
+import { participantPda, profilePda, distributionPda, batchFlagPda } from "./pdas";
 
 export type TraceParticipant = {
   wallet: string;
@@ -17,6 +17,7 @@ export type TraceResult = {
   ingredients: any[];
   certificate: any | null;
   distribution: any | null;
+  flag: any | null;
   manufacturerInfo: TraceParticipant;
   supplierInfos: TraceParticipant[];
   certifierInfo: TraceParticipant;
@@ -130,6 +131,15 @@ export function useTraceBatch() {
         if (cw) certifierInfo = await fetchParticipantInfo(program, cw);
       }
 
+      // Fetch flag info
+      let flag = null;
+      try {
+        const flagPda = batchFlagPda(batchEntry.publicKey);
+        flag = await (program.account as any)["batchFlag"].fetchNullable(flagPda);
+      } catch {
+        // flag may not exist
+      }
+
       // Fetch distribution info
       let distribution = null;
       let distributorInfo: TraceParticipant = null;
@@ -150,6 +160,7 @@ export function useTraceBatch() {
         ingredients: ingredientAccounts,
         certificate,
         distribution,
+        flag,
         manufacturerInfo,
         supplierInfos,
         certifierInfo,

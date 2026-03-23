@@ -8,14 +8,16 @@ import {
     Info,
     Loader2,
     Calendar,
-    ChevronDown,
     ChevronUp,
     ChevronRight,
+    Building2,
+    Hash,
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
+import { TruncatedText } from "./TruncatedText";
 
 function formatDate(unix: number | null | undefined): string {
     if (!unix) return "—";
@@ -38,7 +40,7 @@ export function SupplierPanel() {
 
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
-    const [showAll, setShowAll] = useState(false);
+    const [page, setPage] = useState(1);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
     function toggleExpanded(pk: string) {
@@ -48,8 +50,17 @@ export function SupplierPanel() {
         setExpanded(copy);
     }
 
-    const visibleItems = showAll ? ingredients.items : ingredients.items.slice(0, DEFAULT_VISIBLE);
-    const hasMore = ingredients.items.length > DEFAULT_VISIBLE;
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
+
+    const visibleItems = getPaginatedItems(ingredients.items, page);
 
     async function onCreate() {
         if (!isSupplierApproved) return toast("error", "Access denied", "You must be an Approved Supplier.");
@@ -179,71 +190,80 @@ export function SupplierPanel() {
                         const isExpanded = expanded.has(pk);
                         return (
                             <div key={pk} className="item-card">
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
-                                        <ChevronRight 
-                                            size={14} 
-                                            style={{ 
-                                                transition: "transform 0.2s", 
-                                                transform: isExpanded ? "rotate(90deg)" : "none",
-                                                cursor: "pointer",
-                                                marginTop: "4px"
-                                            }} 
-                                            onClick={() => toggleExpanded(pk)} 
-                                        />
-                                        <div>
-                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{it.name}</div>
-                                            <div className="small" style={{ marginTop: 2 }}>ID: {it.ingredientId}</div>
-                                        </div>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, cursor: "pointer" }} onClick={() => toggleExpanded(pk)}>
+                                        <ChevronRight size={14} style={{ transition: "transform 0.2s", transform: isExpanded ? "rotate(90deg)" : "none" }} />
+                                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{it.name}</span>
                                     </div>
-                                    <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`} style={{ marginTop: "4px" }}>
-                                        {it.halalStatus === "Approved" && <><CheckCircle2 size={11} /> Approved</>}
-                                        {it.halalStatus === "Pending" && <><Clock size={11} /> Pending</>}
-                                        {it.halalStatus !== "Approved" && it.halalStatus !== "Pending" && <><XCircle size={11} /> Rejected</>}
+                                    <span className={`status-badge ${it.halalStatus === "Approved" ? "approved" : it.halalStatus === "Pending" ? "pending" : "rejected"}`}>
+                                        {it.halalStatus === "Approved" && <CheckCircle2 size={11} />}
+                                        {it.halalStatus === "Pending" && <Clock size={11} />}
+                                        {it.halalStatus !== "Approved" && it.halalStatus !== "Pending" && <XCircle size={11} />}
+                                        {it.halalStatus}
                                     </span>
                                 </div>
+                                {it.description && <div className="small" style={{ marginTop: 4, opacity: 0.7 }}><TruncatedText text={it.description} maxLength={60} /></div>}
                                 {isExpanded && (
-                                    <>
-                                        {it.description && (
-                                            <div className="small" style={{ margin: "8px 0", lineHeight: 1.4 }}>{it.description}</div>
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {it.supplierOrgName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Supplier Org</div>
+                                                <div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div>
+                                            </>
                                         )}
-                                        <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                                            <div>Created</div>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                <Calendar size={11} style={{ opacity: 0.5 }} />
-                                                {formatDate(it.createdAt)}
-                                            </div>
-                                            {it.verifiedAt && (
-                                                <>
-                                                    <div>Verified</div>
-                                                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                        <Calendar size={11} style={{ opacity: 0.5 }} />
-                                                        {formatDate(it.verifiedAt)}
-                                                    </div>
-                                                </>
-                                            )}
-                                            <div>Ingredient PDA</div>
-                                            <div><CopyAddress address={pk} /></div>
-                                            <div>Supplier</div>
-                                            <div><CopyAddress address={it.supplierWallet} /></div>
+                                        <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> ID</div>
+                                        <div>{it.ingredientId}</div>
+                                        <div>Created</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={10} style={{ opacity: 0.5 }} />
+                                            {formatDate(it.createdAt)}
                                         </div>
-                                    </>
+                                        {it.verifiedAt && (
+                                            <>
+                                                <div>Verified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />
+                                                    {formatDate(it.verifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredient PDA</div>
+                                        <div><CopyAddress address={pk} /></div>
+                                        <div>Supplier</div>
+                                        <div><CopyAddress address={it.supplierWallet} /></div>
+                                    </div>
                                 )}
                             </div>
                         );
                     })}
                 </div>
 
-                {hasMore && (
-                    <button
-                        className="roleBtn"
-                        style={{ width: "auto", marginTop: 10 }}
-                        onClick={() => setShowAll(!showAll)}
-                    >
-                        {showAll
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({ingredients.items.length})</>}
-                    </button>
+                {ingredients.items.length > DEFAULT_VISIBLE && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {page} of {getTotalPages(ingredients.items)} ({ingredients.items.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={page === 1}
+                                onClick={() => setPage(page - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={page === getTotalPages(ingredients.items)}
+                                onClick={() => setPage(page + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
         </div>

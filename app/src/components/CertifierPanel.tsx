@@ -14,6 +14,8 @@ import {
     Flag,
     AlertTriangle,
     Building2,
+    Hash,
+    FileText,
 } from "lucide-react";
 import { useIngredients } from "../solana/useIngredients";
 import { useVerifyIngredient } from "../solana/useVerifyIngredient";
@@ -23,6 +25,7 @@ import { useFlagBatch } from "../solana/useFlagBatch";
 import { useParticipant } from "../solana/useParticipant";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
+import { TruncatedText } from "./TruncatedText";
 import { BATCH_FLAG_CATEGORIES, FLAG_CATEGORY_LABELS } from "../types/flags";
 import type { BatchFlagCategoryType } from "../types/flags";
 
@@ -228,63 +231,92 @@ export function CertifierPanel() {
                         const isExpanded = expanded.has(pk);
                         return (
                             <div key={pk} className="item-card">
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
-                                        <ChevronRight 
-                                            size={14} 
-                                            style={{ 
-                                                transition: "transform 0.2s", 
-                                                transform: isExpanded ? "rotate(90deg)" : "none",
-                                                cursor: "pointer",
-                                                marginTop: "4px"
-                                            }} 
-                                            onClick={() => toggleExpanded(pk)} 
-                                        />
-                                        <div>
-                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>{item.name}</div>
-                                            <div className="small" style={{ marginTop: 2 }}>ID: {item.ingredientId}</div>
+                                <div>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, cursor: "pointer" }} onClick={() => toggleExpanded(pk)}>
+                                            <ChevronRight 
+                                                size={14} 
+                                                style={{ 
+                                                    transition: "transform 0.2s", 
+                                                    transform: isExpanded ? "rotate(90deg)" : "none"
+                                                }} 
+                                            />
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>{item.name}</span>
                                         </div>
+                                        <span className={`status-badge ${item.halalStatus === "Approved" ? "approved" : item.halalStatus === "Pending" ? "pending" : "rejected"}`}>
+                                            {item.halalStatus === "Approved" && <CheckCircle2 size={11} />}
+                                            {item.halalStatus === "Pending" && <Clock size={11} />}
+                                            {item.halalStatus !== "Approved" && item.halalStatus !== "Pending" && <XCircle size={11} />}
+                                            {item.halalStatus}
+                                        </span>
                                     </div>
-                                    <span className="status-badge pending" style={{ marginTop: "4px" }}>
-                                        <Clock size={11} /> Pending
-                                    </span>
+                                    <div style={{ marginLeft: 22 }}>
+                                        <span className="small" style={{ 
+                                            color: "#475569",
+                                            fontFamily: "monospace",
+                                            fontWeight: 600
+                                        }}>
+                                            ID: {item.ingredientId}
+                                        </span>
+                                        {item.supplierOrgName && (
+                                            <div className="small" style={{ 
+                                                color: "#475569",
+                                                fontWeight: 500,
+                                                marginTop: 2
+                                            }}>
+                                                <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                {item.supplierOrgName}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 {isExpanded && (
-                                    <>
-                                        {item.description && (
-                                            <div className="small" style={{ margin: "8px 0", lineHeight: 1.4 }}>{item.description}</div>
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {item.supplierOrgName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Supplier Org</div>
+                                                <div style={{ fontWeight: 600 }}>{item.supplierOrgName}</div>
+                                            </>
                                         )}
-                                        <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                                            <div>Created</div>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                <Calendar size={11} style={{ opacity: 0.5 }} />
-                                                {formatDate(item.createdAt)}
-                                            </div>
-                                            <div>Ingredient PDA</div>
-                                            <div><CopyAddress address={pk} /></div>
-                                            <div>Supplier Wallet</div>
-                                            <div><CopyAddress address={item.supplierWallet} /></div>
+                                        <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> ID</div>
+                                        <div>{item.ingredientId}</div>
+                                        {item.description && (
+                                            <>
+                                                <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Description</div>
+                                                <TruncatedText text={item.description} maxLength={80} />
+                                            </>
+                                        )}
+                                        <div>Created</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={10} style={{ opacity: 0.5 }} />
+                                            {formatDate(item.createdAt)}
                                         </div>
-                                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-                                            <button
-                                                className="green-btn"
-                                                disabled={working}
-                                                onClick={() => approve(item.pubkey)}
-                                            >
-                                                <CheckCircle2 size={14} />
-                                                Approve
-                                            </button>
-                                            <button
-                                                className="roleBtn"
-                                                style={{ width: "auto", textAlign: "center" }}
-                                                disabled={working}
-                                                onClick={() => reject(item.pubkey)}
-                                            >
-                                                <XCircle size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />
-                                                Reject
-                                            </button>
-                                        </div>
-                                    </>
+                                        <div>Ingredient PDA</div>
+                                        <div><CopyAddress address={pk} /></div>
+                                        <div>Supplier Wallet</div>
+                                        <div><CopyAddress address={item.supplierWallet} /></div>
+                                    </div>
+                                )}
+                                {isExpanded && (
+                                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+                                        <button
+                                            className="green-btn"
+                                            disabled={working}
+                                            onClick={() => approve(item.pubkey)}
+                                        >
+                                            <CheckCircle2 size={14} />
+                                            Approve
+                                        </button>
+                                        <button
+                                            className="roleBtn"
+                                            style={{ width: "auto", textAlign: "center" }}
+                                            disabled={working}
+                                            onClick={() => reject(item.pubkey)}
+                                        >
+                                            <XCircle size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+                                            Reject
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                         );
@@ -346,32 +378,41 @@ export function CertifierPanel() {
                         const isExpanded = expanded.has(pk);
                         return (
                             <div key={pk} className="item-card">
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
-                                        <ChevronRight 
-                                            size={14} 
-                                            style={{ 
-                                                transition: "transform 0.2s", 
-                                                transform: isExpanded ? "rotate(90deg)" : "none",
-                                                cursor: "pointer",
-                                                marginTop: "4px"
-                                            }} 
-                                            onClick={() => toggleExpanded(pk)} 
-                                        />
-                                        <div>
-                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
-                                            {batch.manufacturerOrgName && (
-                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
-                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
-                                                    {batch.manufacturerOrgName}
-                                                </div>
-                                            )}
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+                                            <ChevronRight 
+                                                size={14} 
+                                                style={{ 
+                                                    transition: "transform 0.2s", 
+                                                    transform: isExpanded ? "rotate(90deg)" : "none",
+                                                    cursor: "pointer"
+                                                }} 
+                                                onClick={() => toggleExpanded(pk)} 
+                                            />
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
                                         </div>
-                                    </div>
-                                    <span className="status-badge pending" style={{ marginTop: "4px" }}>
+                                        <span className="status-badge pending">
                                         <Clock size={11} /> Pending
                                     </span>
+                                </div>
+                                <div style={{ marginLeft: 22 }}>
+                                    <span className="small" style={{ 
+                                        color: "#475569",
+                                        fontFamily: "monospace",
+                                        fontWeight: 600
+                                    }}>
+                                        Batch ID: {batch.batchId}
+                                    </span>
+                                    {batch.manufacturerOrgName && (
+                                        <div className="small" style={{ 
+                                            color: "#475569",
+                                            fontWeight: 500,
+                                            marginTop: 2
+                                        }}>
+                                            <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                            {batch.manufacturerOrgName}
+                                        </div>
+                                    )}
                                 </div>
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
@@ -464,39 +505,48 @@ export function CertifierPanel() {
                         const isExpanded = expanded.has(pk);
                         return (
                             <div key={pk} className="item-card">
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
                                         <ChevronRight 
                                             size={14} 
                                             style={{ 
                                                 transition: "transform 0.2s", 
                                                 transform: isExpanded ? "rotate(90deg)" : "none",
-                                                cursor: "pointer",
-                                                marginTop: "4px"
+                                                cursor: "pointer"
                                             }} 
                                             onClick={() => toggleExpanded(pk)} 
                                         />
-                                        <div>
-                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
-                                            {batch.manufacturerOrgName && (
-                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
-                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
-                                                    {batch.manufacturerOrgName}
-                                                </div>
-                                            )}
-                                        </div>
+                                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
                                     </div>
-                                    <span className={`status-badge ${batch.flagged ? "rejected" : batch.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
+                                    <span className={`status-badge ${batch.flagged ? "rejected" : batch.certified ? "approved" : "pending"}`}>
                                         {batch.flagged ? <><AlertTriangle size={11} /> Flagged</> : batch.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
                                     </span>
+                                </div>
+                                <div style={{ marginLeft: 22 }}>
+                                    <span className="small" style={{ 
+                                        color: "#475569",
+                                        fontFamily: "monospace",
+                                        fontWeight: 600
+                                    }}>
+                                        Batch ID: {batch.batchId}
+                                    </span>
+                                    {batch.manufacturerOrgName && (
+                                        <div className="small" style={{ 
+                                            color: "#475569",
+                                            fontWeight: 500,
+                                            marginTop: 2
+                                        }}>
+                                            <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                            {batch.manufacturerOrgName}
+                                        </div>
+                                    )}
                                 </div>
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
                                         {batch.flagged && (
                                             <>
                                                 <div>Flag Reason</div>
-                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{batch.flagReason}</div>
+                                                <div style={{ color: "#e85454", fontWeight: 500 }}>{batch.flagReason}</div>
                                                 <div>Flagged At</div>
                                                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                                     <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(batch.flaggedAt)}

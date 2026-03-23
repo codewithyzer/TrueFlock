@@ -6,8 +6,10 @@ import {
     Loader2,
     Info,
     RefreshCw,
-    ChevronDown,
     ChevronUp,
+    ChevronRight,
+    Calendar,
+    Building2,
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useAllBatches } from "../solana/useAllBatches";
@@ -16,6 +18,14 @@ import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 
 const DEFAULT_VISIBLE = 3;
+
+function formatDate(unix: number | null | undefined): string {
+    if (!unix) return "—";
+    return new Date(unix * 1000).toLocaleString(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit",
+    });
+}
 
 export function DistributorPanel() {
     const participant = useParticipant();
@@ -29,9 +39,29 @@ export function DistributorPanel() {
 
     const [distributingKey, setDistributingKey] = useState<string | null>(null);
     const [destination, setDestination] = useState("");
-    const [showAll, setShowAll] = useState(false);
+    const [page, setPage] = useState(1);
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-    const certifiedBatches = batches.filter((b) => b.certified);
+    function toggleExpanded(pk: string) {
+        const copy = new Set(expanded);
+        if (copy.has(pk)) copy.delete(pk);
+        else copy.add(pk);
+        setExpanded(copy);
+    }
+
+    const certifiedBatches = batches.filter((b) => b.certified && !b.flagged);
+
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
+
+    const visibleBatches = getPaginatedItems(certifiedBatches, page);
 
     async function distribute(batchPubkey: any) {
         if (!destination.trim()) {
@@ -129,42 +159,113 @@ export function DistributorPanel() {
                     </div>
                 )}
 
-                <div style={{ display: "grid", gap: 10 }}>
-                    {(showAll ? certifiedBatches : certifiedBatches.slice(0, DEFAULT_VISIBLE)).map((batch) => (
-                        <div key={batch.pubkey.toBase58()} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                            <div>
-                                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                <div className="small" style={{ marginTop: 2 }}>Batch ID: {batch.batchId}</div>
-                                <div className="kv" style={{ marginTop: 6, fontSize: 12 }}>
-                                    <div>Batch PDA</div>
-                                    <div><CopyAddress address={batch.pubkey.toBase58()} /></div>
-                                    <div>Manufacturer</div>
-                                    <div><CopyAddress address={batch.manufacturerWallet} /></div>
+                <div style={{ display: "grid", gap: 8 }}>
+                    {visibleBatches.map((batch) => {
+                        const pk = batch.pubkey.toBase58();
+                        const isExpanded = expanded.has(pk);
+                        return (
+                            <div key={pk} className="item-card">
+                                <div>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+                                            <ChevronRight 
+                                                size={14} 
+                                                style={{ 
+                                                    transition: "transform 0.2s", 
+                                                    transform: isExpanded ? "rotate(90deg)" : "none",
+                                                    cursor: "pointer"
+                                                }} 
+                                                onClick={() => toggleExpanded(pk)} 
+                                            />
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
+                                        </div>
+                                        <span className="status-badge approved">
+                                            <CheckCircle2 size={11} /> Certified
+                                        </span>
+                                    </div>
+                                    <div style={{ marginLeft: 22 }}>
+                                        <span className="small" style={{ 
+                                            color: "#475569",
+                                            fontFamily: "monospace",
+                                            fontWeight: 600
+                                        }}>
+                                            Batch ID: {batch.batchId}
+                                        </span>
+                                        {batch.manufacturerOrgName && (
+                                            <div className="small" style={{ 
+                                                color: "#475569",
+                                                fontWeight: 500,
+                                                marginTop: 2
+                                            }}>
+                                                <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                {batch.manufacturerOrgName}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
+                                {isExpanded && (
+                                    <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        <div>Created</div>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                            <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(batch.createdAt)}
+                                        </div>
+                                        {batch.certifiedAt && (
+                                            <>
+                                                <div>Certified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(batch.certifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredients</div><div>{batch.ingredientCount}</div>
+                                        <div>Manufacturer</div><div><CopyAddress address={batch.manufacturerWallet} /></div>
+                                        <div>Batch PDA</div><div><CopyAddress address={pk} /></div>
+                                    </div>
+                                )}
+                                {isExpanded && (
+                                    <div style={{ marginTop: 8, display: "flex", justifyContent: "flex-start" }}>
+                                        <button
+                                            className="green-btn"
+                                            disabled={distributingKey !== null || !isDistributorApproved || !destination.trim()}
+                                            onClick={() => distribute(batch.pubkey)}
+                                        >
+                                            {distributingKey === pk
+                                                ? <><Loader2 size={14} className="spin" /> Distributing...</>
+                                                : <><Truck size={14} /> Distribute</>}
+                                        </button>
+                                    </div>
+                                )}
                             </div>
-                            <button
-                                className="green-btn"
-                                disabled={distributingKey !== null || !isDistributorApproved || !destination.trim()}
-                                onClick={() => distribute(batch.pubkey)}
-                            >
-                                {distributingKey === batch.pubkey.toBase58()
-                                    ? <><Loader2 size={14} className="spin" /> Distributing...</>
-                                    : <><Truck size={14} /> Distribute</>}
-                            </button>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {certifiedBatches.length > DEFAULT_VISIBLE && (
-                    <button
-                        className="roleBtn"
-                        style={{ width: "auto", marginTop: 10 }}
-                        onClick={() => setShowAll(!showAll)}
-                    >
-                        {showAll
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({certifiedBatches.length})</>}
-                    </button>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {page} of {getTotalPages(certifiedBatches)} ({certifiedBatches.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={page === 1}
+                                onClick={() => setPage(page - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={page === getTotalPages(certifiedBatches)}
+                                onClick={() => setPage(page + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
         </div>

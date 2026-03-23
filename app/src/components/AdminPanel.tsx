@@ -10,7 +10,6 @@ import {
     Info,
     Loader2,
     Clock,
-    ChevronDown,
     ChevronUp,
 } from "lucide-react";
 import { useProgram } from "../solana/useProgram";
@@ -57,8 +56,21 @@ export function AdminPanel() {
     const [pendingList, setPendingList] = useState<PendingParticipant[]>([]);
     const [approvedList, setApprovedList] = useState<PendingParticipant[]>([]);
     const [pendingLoading, setPendingLoading] = useState(false);
-    const [showAllPending, setShowAllPending] = useState(false);
-    const [showAllApproved, setShowAllApproved] = useState(false);
+    const [pendingPage, setPendingPage] = useState(1);
+    const [approvedPage, setApprovedPage] = useState(1);
+
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
+
+    const visiblePendingList = getPaginatedItems(pendingList, pendingPage);
+    const visibleApprovedList = getPaginatedItems(approvedList, approvedPage);
 
     const fetchPending = useCallback(async () => {
         if (!program) return;
@@ -365,7 +377,7 @@ export function AdminPanel() {
                 {!pendingLoading && pendingList.length > 0 && (
                     <>
                         <div style={{ display: "grid", gap: 10 }}>
-                            {(showAllPending ? pendingList : pendingList.slice(0, DEFAULT_VISIBLE)).map((p) => (
+                            {visiblePendingList.map((p) => (
                                 <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                                     <div style={{ flex: 1, minWidth: 200 }}>
                                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -402,11 +414,31 @@ export function AdminPanel() {
                             ))}
                         </div>
                         {pendingList.length > DEFAULT_VISIBLE && (
-                            <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllPending(!showAllPending)}>
-                                {showAllPending
-                                    ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                                    : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({pendingList.length})</>}
-                            </button>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                                <div className="small" style={{ color: "var(--text-secondary)" }}>
+                                    Page {pendingPage} of {getTotalPages(pendingList)} ({pendingList.length} total)
+                                </div>
+                                <div style={{ display: "flex", gap: 8 }}>
+                                    <button
+                                        className="roleBtn"
+                                        style={{ width: "auto" }}
+                                        disabled={pendingPage === 1}
+                                        onClick={() => setPendingPage(pendingPage - 1)}
+                                    >
+                                        <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                        Previous
+                                    </button>
+                                    <button
+                                        className="roleBtn"
+                                        style={{ width: "auto" }}
+                                        disabled={pendingPage === getTotalPages(pendingList)}
+                                        onClick={() => setPendingPage(pendingPage + 1)}
+                                    >
+                                        Next
+                                        <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                                    </button>
+                                </div>
+                            </div>
                         )}
                     </>
                 )}
@@ -439,7 +471,7 @@ export function AdminPanel() {
                 {!pendingLoading && approvedList.length > 0 && (
                     <>
                         <div style={{ display: "grid", gap: 10 }}>
-                            {(showAllApproved ? approvedList : approvedList.slice(0, DEFAULT_VISIBLE)).map((p) => (
+                            {visibleApprovedList.map((p) => (
                                 <div key={p.pubkey} className="item-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                                     <div style={{ flex: 1, minWidth: 200 }}>
                                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -458,11 +490,31 @@ export function AdminPanel() {
                             ))}
                         </div>
                         {approvedList.length > DEFAULT_VISIBLE && (
-                            <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllApproved(!showAllApproved)}>
-                                {showAllApproved
-                                    ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                                    : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({approvedList.length})</>}
-                            </button>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                                <div className="small" style={{ color: "var(--text-secondary)" }}>
+                                    Page {approvedPage} of {getTotalPages(approvedList)} ({approvedList.length} total)
+                                </div>
+                                <div style={{ display: "flex", gap: 8 }}>
+                                    <button
+                                        className="roleBtn"
+                                        style={{ width: "auto" }}
+                                        disabled={approvedPage === 1}
+                                        onClick={() => setApprovedPage(approvedPage - 1)}
+                                    >
+                                        <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                        Previous
+                                    </button>
+                                    <button
+                                        className="roleBtn"
+                                        style={{ width: "auto" }}
+                                        disabled={approvedPage === getTotalPages(approvedList)}
+                                        onClick={() => setApprovedPage(approvedPage + 1)}
+                                    >
+                                        Next
+                                        <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                                    </button>
+                                </div>
+                            </div>
                         )}
                     </>
                 )}

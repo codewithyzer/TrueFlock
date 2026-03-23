@@ -7,7 +7,6 @@ import {
     Clock,
     Info,
     Calendar,
-    ChevronDown,
     ChevronUp,
     ChevronRight,
     Building2,
@@ -19,6 +18,7 @@ import { useBatches } from "../solana/useBatches";
 import { useParticipant } from "../solana/useParticipant";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
+import { TruncatedText } from "./TruncatedText";
 
 function formatDate(unix: number | null | undefined): string {
     if (!unix) return "—";
@@ -41,7 +41,8 @@ export function ManufacturerPanel() {
     }, [participant.exists, participant.role, participant.approval]);
 
     const [selected, setSelected] = useState<Set<string>>(new Set());
-    const [showAll, setShowAll] = useState(false);
+    const [ingredientsPage, setIngredientsPage] = useState(1);
+    const [batchesPage, setBatchesPage] = useState(1);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
     function toggleExpanded(pk: string) {
@@ -51,8 +52,15 @@ export function ManufacturerPanel() {
         setExpanded(copy);
     }
 
-    const visibleBatches = showAll ? batches.items : batches.items.slice(0, DEFAULT_VISIBLE);
-    const hasMore = batches.items.length > DEFAULT_VISIBLE;
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
 
     function toggleIngredient(pk: string) {
         const copy = new Set(selected);
@@ -87,6 +95,8 @@ export function ManufacturerPanel() {
     }
 
     const approvedIngredients = ingredients.items.filter((x) => x.halalStatus === "Approved");
+    const visibleIngredients = getPaginatedItems(approvedIngredients, ingredientsPage);
+    const visibleBatches = getPaginatedItems(batches.items, batchesPage);
 
     return (
         <div className="grid">
@@ -125,7 +135,7 @@ export function ManufacturerPanel() {
                         )}
 
                         <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-                            {approvedIngredients.map((it) => {
+                            {visibleIngredients.map((it) => {
                                 const pk = it.pubkey.toBase58();
                                 const isExpanded = expanded.has(pk);
                                 return (
@@ -160,7 +170,7 @@ export function ManufacturerPanel() {
                                         {isExpanded && (
                                             <div style={{ padding: "0 12px 10px 36px", fontSize: 12 }}>
                                                 {it.description && (
-                                                    <div className="small" style={{ marginBottom: 6, lineHeight: 1.4 }}>{it.description}</div>
+                                                    <div className="small" style={{ marginBottom: 6, lineHeight: 1.4 }}><TruncatedText text={it.description} maxLength={80} /></div>
                                                 )}
                                                 <div className="kv" style={{ fontSize: 12 }}>
                                                     <div>Status</div>
@@ -204,6 +214,34 @@ export function ManufacturerPanel() {
                         </div>
                     </div>
 
+                    {approvedIngredients.length > DEFAULT_VISIBLE && (
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                            <div className="small" style={{ color: "var(--text-secondary)" }}>
+                                Page {ingredientsPage} of {getTotalPages(approvedIngredients)} ({approvedIngredients.length} total)
+                            </div>
+                            <div style={{ display: "flex", gap: 8 }}>
+                                <button
+                                    className="roleBtn"
+                                    style={{ width: "auto" }}
+                                    disabled={ingredientsPage === 1}
+                                    onClick={() => setIngredientsPage(ingredientsPage - 1)}
+                                >
+                                    <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                    Previous
+                                </button>
+                                <button
+                                    className="roleBtn"
+                                    style={{ width: "auto" }}
+                                    disabled={ingredientsPage === getTotalPages(approvedIngredients)}
+                                    onClick={() => setIngredientsPage(ingredientsPage + 1)}
+                                >
+                                    Next
+                                    <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     <button className="green-btn" onClick={createBatch} disabled={batches.creating}>
                         {batches.creating
                             ? <><Loader2 size={14} className="spin" /> Creating...</>
@@ -234,45 +272,56 @@ export function ManufacturerPanel() {
                     </div>
                 )}
 
-                <div style={{ display: "grid", gap: 10 }}>
+                <div style={{ display: "grid", gap: 8 }}>
                     {visibleBatches.map((b) => {
                         const pk = b.pubkey.toBase58();
                         const isExpanded = expanded.has(pk);
                         return (
                             <div key={pk} className="item-card">
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flex: 1 }}>
-                                        <ChevronRight 
-                                            size={14} 
-                                            style={{ 
-                                                transition: "transform 0.2s", 
-                                                transform: isExpanded ? "rotate(90deg)" : "none",
-                                                cursor: "pointer",
-                                                marginTop: "4px"
-                                            }} 
-                                            onClick={() => toggleExpanded(pk)} 
-                                        />
-                                        <div>
-                                            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17 }}>Feed Batch</div>
-                                            <div className="small" style={{ marginTop: 2 }}>Batch ID: {b.batchId}</div>
-                                            {b.manufacturerOrgName && (
-                                                <div className="small" style={{ marginTop: 2, color: "#475569" }}>
-                                                    <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
-                                                    {b.manufacturerOrgName}
-                                                </div>
-                                            )}
+                                <div>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+                                            <ChevronRight 
+                                                size={14} 
+                                                style={{ 
+                                                    transition: "transform 0.2s", 
+                                                    transform: isExpanded ? "rotate(90deg)" : "none",
+                                                    cursor: "pointer"
+                                                }} 
+                                                onClick={() => toggleExpanded(pk)} 
+                                            />
+                                            <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>Feed Batch</span>
                                         </div>
+                                        <span className={`status-badge ${b.flagged ? "rejected" : b.certified ? "approved" : "pending"}`}>
+                                            {b.flagged ? <><AlertTriangle size={11} /> Flagged</> : b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
+                                        </span>
                                     </div>
-                                    <span className={`status-badge ${b.flagged ? "rejected" : b.certified ? "approved" : "pending"}`} style={{ marginTop: "4px" }}>
-                                        {b.flagged ? <><AlertTriangle size={11} /> Flagged</> : b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
-                                    </span>
+                                    <div style={{ marginLeft: 22 }}>
+                                        <span className="small" style={{ 
+                                            color: "#475569",
+                                            fontFamily: "monospace",
+                                            fontWeight: 600
+                                        }}>
+                                            Batch ID: {b.batchId}
+                                        </span>
+                                        {b.manufacturerOrgName && (
+                                            <div className="small" style={{ 
+                                                color: "#475569",
+                                                fontWeight: 500,
+                                                marginTop: 2
+                                            }}>
+                                                <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                                {b.manufacturerOrgName}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
                                         {b.flagged && (
                                             <>
                                                 <div>Flag Reason</div>
-                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{b.flagReason}</div>
+                                                <div style={{ color: "#e85454", fontWeight: 500 }}>{b.flagReason}</div>
                                                 <div>Flagged At</div>
                                                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                                     <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.flaggedAt)}
@@ -281,24 +330,19 @@ export function ManufacturerPanel() {
                                         )}
                                         <div>Created</div>
                                         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                            <Calendar size={11} style={{ opacity: 0.5 }} />
-                                            {formatDate(b.createdAt)}
+                                            <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
                                         </div>
                                         {b.certifiedAt && (
                                             <>
                                                 <div>Certified</div>
                                                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                    <Calendar size={11} style={{ opacity: 0.5 }} />
-                                                    {formatDate(b.certifiedAt)}
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.certifiedAt)}
                                                 </div>
                                             </>
                                         )}
-                                        <div>Ingredients</div>
-                                        <div>{b.ingredientCount}</div>
-                                        <div>Batch PDA</div>
-                                        <div><CopyAddress address={pk} /></div>
-                                        <div>Manufacturer</div>
-                                        <div><CopyAddress address={b.manufacturerWallet} /></div>
+                                        <div>Ingredients</div><div>{b.ingredientCount}</div>
+                                        <div>Manufacturer</div><div><CopyAddress address={b.manufacturerWallet} /></div>
+                                        <div>Batch PDA</div><div><CopyAddress address={pk} /></div>
                                     </div>
                                 )}
                             </div>
@@ -306,16 +350,32 @@ export function ManufacturerPanel() {
                     })}
                 </div>
 
-                {hasMore && (
-                    <button
-                        className="roleBtn"
-                        style={{ width: "auto", marginTop: 10 }}
-                        onClick={() => setShowAll(!showAll)}
-                    >
-                        {showAll
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({batches.items.length})</>}
-                    </button>
+                {batches.items.length > DEFAULT_VISIBLE && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {batchesPage} of {getTotalPages(batches.items)} ({batches.items.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={batchesPage === 1}
+                                onClick={() => setBatchesPage(batchesPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={batchesPage === getTotalPages(batches.items)}
+                                onClick={() => setBatchesPage(batchesPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
         </div>

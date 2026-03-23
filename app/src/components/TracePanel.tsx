@@ -14,7 +14,6 @@ import {
     AlertTriangle,
     Calendar,
     MapPin,
-    ChevronDown,
     ChevronUp,
     Link2,
     QrCode,
@@ -31,6 +30,7 @@ import { useTraceBatch } from "../solana/useTraceBatch";
 import { useIngredients } from "../solana/useIngredients";
 import { useAllBatches } from "../solana/useAllBatches";
 import { CopyAddress } from "./CopyAddress";
+import { TruncatedText } from "./TruncatedText";
 
 const DEFAULT_VISIBLE = 3;
 
@@ -55,17 +55,28 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
     const ingredients = useIngredients();
     const batches = useAllBatches();
 
-    const [showAllIng, setShowAllIng] = useState(false);
-    const [showAllBatch, setShowAllBatch] = useState(false);
+    const [ingredientsPage, setIngredientsPage] = useState(1);
+    const [batchesPage, setBatchesPage] = useState(1);
     const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
     const [linkCopied, setLinkCopied] = useState(false);
     const [expandedIngredients, setExpandedIngredients] = useState<Set<string>>(new Set());
+
+    function getPaginatedItems<T>(items: T[], page: number): T[] {
+        const startIndex = (page - 1) * DEFAULT_VISIBLE;
+        const endIndex = startIndex + DEFAULT_VISIBLE;
+        return items.slice(startIndex, endIndex);
+    }
+
+    function getTotalPages<T>(items: T[]): number {
+        return Math.ceil(items.length / DEFAULT_VISIBLE);
+    }
     const [expandedBatches, setExpandedBatches] = useState<Set<string>>(new Set());
 
-    // Auto-trace from URL param when it changes
+    // Auto-trace from URL param when component is ready
     useEffect(() => {
-        if (initialBatchId) {
+        if (initialBatchId && !loading && !result) {
             setBatchId(initialBatchId);
+            // Trace immediately when initialBatchId is provided
             traceBatch(Number(initialBatchId));
         }
     }, [initialBatchId]);
@@ -146,8 +157,8 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
         ? (typeof batchCreatedAt === "number" ? batchCreatedAt : batchCreatedAt.toNumber?.() ?? null)
         : null;
 
-    const visibleIngredients = showAllIng ? ingredients.items : ingredients.items.slice(0, DEFAULT_VISIBLE);
-    const visibleBatches = showAllBatch ? batches.items : batches.items.slice(0, DEFAULT_VISIBLE);
+    const visibleIngredients = getPaginatedItems(ingredients.items, ingredientsPage);
+    const visibleBatches = getPaginatedItems(batches.items, batchesPage);
 
     return (
         <div className="grid">
@@ -235,9 +246,17 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                         {statusKey}
                                     </span>
                                 </div>
-                                {it.description && <div className="small" style={{ marginTop: 4, opacity: 0.7 }}>{it.description}</div>}
+                                {it.description && <div className="small" style={{ marginTop: 4, opacity: 0.7 }}><TruncatedText text={it.description} maxLength={60} /></div>}
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                                        {it.supplierOrgName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Supplier Org</div>
+                                                <div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div>
+                                            </>
+                                        )}
+                                        <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> ID</div>
+                                        <div>{it.ingredientId}</div>
                                         <div>Created</div>
                                         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                             <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.createdAt)}
@@ -250,8 +269,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 </div>
                                             </>
                                         )}
-                                        <div>ID</div><div>{it.ingredientId}</div>
-                                        {it.supplierOrgName && (<><div>Supplier Org</div><div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div></>)}
                                         <div>Supplier</div><div><CopyAddress address={it.supplierWallet} /></div>
                                         <div>PDA</div><div><CopyAddress address={pubkey} /></div>
                                     </div>
@@ -262,11 +279,31 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                 </div>
 
                 {ingredients.items.length > DEFAULT_VISIBLE && (
-                    <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllIng(!showAllIng)}>
-                        {showAllIng
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({ingredients.items.length})</>}
-                    </button>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {ingredientsPage} of {getTotalPages(ingredients.items)} ({ingredients.items.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={ingredientsPage === 1}
+                                onClick={() => setIngredientsPage(ingredientsPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={ingredientsPage === getTotalPages(ingredients.items)}
+                                onClick={() => setIngredientsPage(ingredientsPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
 
@@ -337,7 +374,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                         {b.flagged && (
                                             <>
                                                 <div>Flag Reason</div>
-                                                <div style={{ color: "#dc2626", fontWeight: 500 }}>{b.flagReason}</div>
+                                                <div style={{ color: "#e85454", fontWeight: 500 }}>{b.flagReason}</div>
                                                 <div>Flagged At</div>
                                                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                                     <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.flaggedAt)}
@@ -383,11 +420,31 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                 </div>
 
                 {batches.items.length > DEFAULT_VISIBLE && (
-                    <button className="roleBtn" style={{ width: "auto", marginTop: 10 }} onClick={() => setShowAllBatch(!showAllBatch)}>
-                        {showAllBatch
-                            ? <><ChevronUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show Less</>
-                            : <><ChevronDown size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Show All ({batches.items.length})</>}
-                    </button>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+                        <div className="small" style={{ color: "var(--text-secondary)" }}>
+                            Page {batchesPage} of {getTotalPages(batches.items)} ({batches.items.length} total)
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={batchesPage === 1}
+                                onClick={() => setBatchesPage(batchesPage - 1)}
+                            >
+                                <ChevronUp size={13} style={{ transform: "rotate(-90deg)", verticalAlign: "-2px", marginRight: 4 }} />
+                                Previous
+                            </button>
+                            <button
+                                className="roleBtn"
+                                style={{ width: "auto" }}
+                                disabled={batchesPage === getTotalPages(batches.items)}
+                                onClick={() => setBatchesPage(batchesPage + 1)}
+                            >
+                                Next
+                                <ChevronUp size={13} style={{ transform: "rotate(90deg)", verticalAlign: "-2px", marginLeft: 4 }} />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </div>
 
@@ -414,15 +471,21 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                             <div className="trace-stat-label">Ingredients</div>
                         </div>
                         <div>
-                            <div className="trace-stat-num">{allApproved && result.certificate ? "100%" : allApproved ? "Partial" : "No"}</div>
+                            <div className="trace-stat-num" style={{ color: result.flag ? "#e85454" : allApproved && result.certificate ? "#6fde69" : allApproved ? "#e5b83a" : "#e85454" }}>
+                            {result.flag ? "0%" : allApproved && result.certificate ? "100%" : allApproved ? "Partial" : "0%"}
+                        </div>
                             <div className="trace-stat-label">Halal Compliant</div>
                         </div>
                         <div>
-                            <div className="trace-stat-num">{result.distribution ? "Yes" : "No"}</div>
+                            <div className="trace-stat-num" style={{ color: result.flag ? "#e85454" : "#6fde69" }}>{result.flag ? "Yes" : "No"}</div>
+                            <div className="trace-stat-label">Flagged</div>
+                        </div>
+                        <div>
+                            <div className="trace-stat-num" style={{ color: result.distribution ? "#6fde69" : "#e5b83a" }}>{result.distribution ? "Yes" : "No"}</div>
                             <div className="trace-stat-label">Distributed</div>
                         </div>
                         <div>
-                            <div className="trace-stat-num">{2 + result.ingredients.length + (result.certificate ? 1 : 0) + (result.distribution ? 1 : 0)}</div>
+                            <div className="trace-stat-num">{2 + result.ingredients.length + (result.certificate ? 1 : 0) + (result.distribution ? 1 : 0) + (result.flag ? 1 : 0)}</div>
                             <div className="trace-stat-label">Chain Events</div>
                         </div>
                     </div>
@@ -443,26 +506,28 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                     <span className="trace-step-role">Manufacturer</span>
                                 </div>
                                 <div className="kv" style={{ marginTop: 8 }}>
+                                    {result.manufacturerInfo && result.manufacturerInfo.organizationName && (
+                                        <>
+                                            <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
+                                            <div style={{ fontWeight: 600 }}>{result.manufacturerInfo.organizationName}</div>
+                                        </>
+                                    )}
                                     <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> Batch ID</div>
                                     <div>{(result.batch.batchId ?? result.batch.batch_id)?.toString()}</div>
-                                    <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Batch PDA</div>
-                                    <div><CopyAddress address={result.batchPubkey} /></div>
                                     {batchCreatedNum && batchCreatedNum > 0 && (
                                         <>
                                             <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Created</div>
                                             <div>{formatDate(batchCreatedNum)}</div>
                                         </>
                                     )}
+                                    <div><Wheat size={10} style={{ verticalAlign: "-1px" }} /> Ingredient Count</div>
+                                    <div>{result.batch.ingredients.length}</div>
+                                    <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Batch PDA</div>
+                                    <div><CopyAddress address={result.batchPubkey} /></div>
                                     <div><Factory size={10} style={{ verticalAlign: "-1px" }} /> Manufacturer</div>
                                     <div>{mfgWallet ? <CopyAddress address={mfgWallet} /> : "---"}</div>
                                     {result.manufacturerInfo && (
                                         <>
-                                            {result.manufacturerInfo.organizationName && (
-                                                <>
-                                                    <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
-                                                    <div style={{ fontWeight: 600 }}>{result.manufacturerInfo.organizationName}</div>
-                                                </>
-                                            )}
                                             <div><ShieldCheck size={10} style={{ verticalAlign: "-1px" }} /> Role Status</div>
                                             <div>
                                                 <span className={`status-badge ${result.manufacturerInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -472,13 +537,57 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                             </div>
                                         </>
                                     )}
-                                    <div><Wheat size={10} style={{ verticalAlign: "-1px" }} /> Ingredient Count</div>
-                                    <div>{result.batch.ingredients.length}</div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Step 2: Each Ingredient */}
+                        {/* Step 2: Batch Flagged (if applicable) */}
+                        {result.flag && (
+                            <div className="trace-step">
+                                <div className="trace-step-dot fail">
+                                    <AlertTriangle size={13} />
+                                </div>
+                                <div className="trace-step-content">
+                                    <div className="trace-step-header">
+                                        <div className="trace-step-title">Batch Flagged</div>
+                                        <span className="trace-step-role">Certifier</span>
+                                    </div>
+                                    <div className="kv" style={{ marginTop: 8 }}>
+                                        <div><AlertTriangle size={10} style={{ verticalAlign: "-1px" }} /> Flag Reason</div>
+                                        <div style={{ color: "#e85454", fontWeight: 500 }}>{result.flag.reason ?? "No reason provided"}</div>
+                                        {result.flag.flaggedAt && (
+                                            <>
+                                                <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Flagged At</div>
+                                                <div>
+                                                    {formatDate((result.flag.flaggedAt ?? result.flag.flagged_at)?.toNumber?.() ?? result.flag.flaggedAt ?? result.flag.flagged_at)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> Batch ID</div>
+                                        <div>{(result.batch.batchId ?? result.batch.batch_id)?.toString()}</div>
+                                        {result.certifierInfo && result.certifierInfo.organizationName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Certifier Org</div>
+                                                <div style={{ fontWeight: 600 }}>{result.certifierInfo.organizationName}</div>
+                                            </>
+                                        )}
+                                        {result.certifierInfo && (
+                                            <>
+                                                <div><ShieldCheck size={10} style={{ verticalAlign: "-1px" }} /> Role Status</div>
+                                                <div>
+                                                    <span className={`status-badge ${result.certifierInfo.approval === "Approved" ? "approved" : "pending"}`}>
+                                                        {result.certifierInfo.approval === "Approved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                                                        {result.certifierInfo.role} - {result.certifierInfo.approval}
+                                                    </span>
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 3: Each Ingredient */}
                         {result.ingredients.map((ing: any, i: number) => {
                             const statusKey = parseHalalKey(ing);
                             const isApproved = statusKey === "approved";
@@ -508,42 +617,36 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                             </span>
                                         </div>
                                         <div className="kv" style={{ marginTop: 8 }}>
+                                            {supplierInfo && supplierInfo.organizationName && (
+                                                <>
+                                                    <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Supplier Org</div>
+                                                    <div style={{ fontWeight: 600 }}>{supplierInfo.organizationName}</div>
+                                                </>
+                                            )}
                                             <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> Ingredient ID</div>
                                             <div>{ingId}</div>
-                                            {ingPda && (
-                                                <>
-                                                    <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Ingredient PDA</div>
-                                                    <div><CopyAddress address={ingPda} /></div>
-                                                </>
-                                            )}
                                             {ing.description && (
-                                                <>
-                                                    <div><Info size={10} style={{ verticalAlign: "-1px" }} /> Description</div>
-                                                    <div>{ing.description}</div>
-                                                </>
-                                            )}
+                                            <>
+                                                <div><Info size={10} style={{ verticalAlign: "-1px" }} /> Description</div>
+                                                <TruncatedText text={ing.description} maxLength={80} />
+                                            </>
+                                        )}
                                             {createdNum && createdNum > 0 && (
                                                 <>
                                                     <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Created</div>
                                                     <div>{formatDate(createdNum)}</div>
                                                 </>
                                             )}
-                                            {verifiedNum && verifiedNum > 0 && (
+                                            {ingPda && (
                                                 <>
-                                                    <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Verified</div>
-                                                    <div>{formatDate(verifiedNum)}</div>
+                                                    <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Ingredient PDA</div>
+                                                    <div><CopyAddress address={ingPda} /></div>
                                                 </>
                                             )}
                                             <div><Wheat size={10} style={{ verticalAlign: "-1px" }} /> Supplier</div>
                                             <div>{supplierWallet ? <CopyAddress address={supplierWallet} /> : "---"}</div>
                                             {supplierInfo && (
                                                 <>
-                                                    {supplierInfo.organizationName && (
-                                                        <>
-                                                            <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Supplier Org</div>
-                                                            <div style={{ fontWeight: 600 }}>{supplierInfo.organizationName}</div>
-                                                        </>
-                                                    )}
                                                     <div><ShieldCheck size={10} style={{ verticalAlign: "-1px" }} /> Role Status</div>
                                                     <div>
                                                         <span className={`status-badge ${supplierInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -559,7 +662,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                             );
                         })}
 
-                        {/* Step 3: Certificate */}
+                        {/* Step 4: Certificate */}
                         <div className="trace-step">
                             <div className={`trace-step-dot ${result.certificate ? "ok" : "warn"}`}>
                                 <BadgeCheck size={13} />
@@ -575,14 +678,20 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                 </div>
                                 {result.certificate ? (
                                     <div className="kv" style={{ marginTop: 8 }}>
+                                        {result.certifierInfo && result.certifierInfo.organizationName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
+                                                <div style={{ fontWeight: 600 }}>{result.certifierInfo.organizationName}</div>
+                                            </>
+                                        )}
                                         <div><Hash size={10} style={{ verticalAlign: "-1px" }} /> Certificate ID</div>
                                         <div>{result.certificate.certificateId ?? result.certificate.certificate_id}</div>
-                                        <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Batch PDA</div>
-                                        <div><CopyAddress address={result.batchPubkey} /></div>
                                         <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Issued At</div>
                                         <div>
                                             {formatDate((result.certificate.issuedAt ?? result.certificate.issued_at)?.toNumber?.() ?? result.certificate.issuedAt ?? result.certificate.issued_at)}
                                         </div>
+                                        <div><FileText size={10} style={{ verticalAlign: "-1px" }} /> Batch PDA</div>
+                                        <div><CopyAddress address={result.batchPubkey} /></div>
                                         <div><BadgeCheck size={10} style={{ verticalAlign: "-1px" }} /> Certifier</div>
                                         <div>
                                             {(() => {
@@ -590,14 +699,10 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 return cw ? <CopyAddress address={cw} /> : "---";
                                             })()}
                                         </div>
+                                        <div><XCircle size={10} style={{ verticalAlign: "-1px" }} /> Revoked</div>
+                                        <div>{result.certificate.isRevoked ?? result.certificate.is_revoked ? "Yes" : "No"}</div>
                                         {result.certifierInfo && (
                                             <>
-                                                {result.certifierInfo.organizationName && (
-                                                    <>
-                                                        <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
-                                                        <div style={{ fontWeight: 600 }}>{result.certifierInfo.organizationName}</div>
-                                                    </>
-                                                )}
                                                 <div><ShieldCheck size={10} style={{ verticalAlign: "-1px" }} /> Role Status</div>
                                                 <div>
                                                     <span className={`status-badge ${result.certifierInfo.approval === "Approved" ? "approved" : "pending"}`}>
@@ -607,8 +712,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 </div>
                                             </>
                                         )}
-                                        <div><XCircle size={10} style={{ verticalAlign: "-1px" }} /> Revoked</div>
-                                        <div>{result.certificate.isRevoked ?? result.certificate.is_revoked ? "Yes" : "No"}</div>
                                     </div>
                                 ) : (
                                     <div className="hint-box" style={{ marginTop: 8 }}>
@@ -619,7 +722,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                             </div>
                         </div>
 
-                        {/* Step 4: Distribution */}
+                        {/* Step 5: Distribution */}
                         <div className="trace-step">
                             <div className={`trace-step-dot ${result.distribution ? "ok" : "warn"}`}>
                                 <Truck size={13} />
@@ -686,9 +789,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                     <QrCode size={14} /> QR Code
                                 </div>
                                 <img src={qrDataUrl} alt="Trace QR Code" style={{ borderRadius: 8, border: "1px solid var(--border)" }} />
-                                <button className="roleBtn" style={{ width: "auto", marginTop: 8, padding: "5px 12px", fontSize: 12 }} onClick={saveQr}>
-                                    <Download size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Save QR
-                                </button>
                             </div>
                         )}
                         <div style={{ flex: 1, minWidth: 200 }}>
@@ -707,6 +807,11 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                 <a href={getShareUrl()} target="_blank" rel="noopener noreferrer" className="roleBtn" style={{ width: "auto", padding: "5px 12px", fontSize: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>
                                     <Link2 size={12} /> Open in New Tab
                                 </a>
+                                {qrDataUrl && (
+                                    <button className="roleBtn" style={{ width: "auto", padding: "5px 12px", fontSize: 12 }} onClick={saveQr}>
+                                        <Download size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} /> Save QR
+                                    </button>
+                                )}
                             </div>
                             <div className="hint-box" style={{ marginTop: 10 }}>
                                 <Info size={14} />

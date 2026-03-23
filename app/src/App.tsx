@@ -125,15 +125,24 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [orgName, setOrgName] = useState("");
 
-  const [activePanel, setActivePanel] = useState<PanelKey>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.has("trace") ? "trace" : "overview";
-  });
+  const [activePanel, setActivePanel] = useState<PanelKey>("overview");
 
   const initialBatchId = useMemo(() => {
+    if (typeof window === 'undefined') return undefined;
     const params = new URLSearchParams(window.location.search);
-    return params.get("trace") ?? undefined;
+    const traceId = params.get("trace");
+    return traceId ? traceId : undefined;
   }, []);
+
+  // Auto-switch to trace panel after delay when trace parameter is present
+  useEffect(() => {
+    if (initialBatchId) {
+      const timer = setTimeout(() => {
+        setActivePanel("trace");
+      }, 300); // 300ms delay for faster feel
+      return () => clearTimeout(timer);
+    }
+  }, [initialBatchId]);
 
   // Reset to overview when wallet disconnects
   useEffect(() => {
@@ -142,6 +151,7 @@ export default function App() {
     }
   }, [publicKey]);
 
+  
   const roleGate = useMemo(() => {
     const role = participant.exists ? participant.role : null;
     const approval = participant.exists ? participant.approval : null;
