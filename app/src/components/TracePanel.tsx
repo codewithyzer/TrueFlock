@@ -238,9 +238,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                 {it.description && <div className="small" style={{ marginTop: 4, opacity: 0.7 }}>{it.description}</div>}
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                                        <div>ID</div><div>{it.ingredientId}</div>
-                                        {it.supplierOrgName && (<><div>Supplier Org</div><div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div></>)}
-                                        <div>Supplier</div><div><CopyAddress address={it.supplierWallet} /></div>
                                         <div>Created</div>
                                         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                                             <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(it.createdAt)}
@@ -253,6 +250,9 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 </div>
                                             </>
                                         )}
+                                        <div>ID</div><div>{it.ingredientId}</div>
+                                        {it.supplierOrgName && (<><div>Supplier Org</div><div style={{ fontWeight: 600 }}>{it.supplierOrgName}</div></>)}
+                                        <div>Supplier</div><div><CopyAddress address={it.supplierWallet} /></div>
                                         <div>PDA</div><div><CopyAddress address={pubkey} /></div>
                                     </div>
                                 )}
@@ -312,7 +312,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                             {b.flagged ? <><AlertTriangle size={11} /> Flagged</> : b.certified ? <><CheckCircle2 size={11} /> Certified</> : <><Clock size={11} /> Pending</>}
                                         </span>
                                     </div>
-                                    <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap", marginLeft: 22 }}>
+                                    <div style={{ marginLeft: 22 }}>
                                         <span className="small" style={{ 
                                             color: "#475569",
                                             fontFamily: "monospace",
@@ -321,29 +321,19 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                             Batch ID: {b.batchId}
                                         </span>
                                         {b.manufacturerOrgName && (
-                                            <span className="small" style={{ 
+                                            <div className="small" style={{ 
                                                 color: "#475569",
-                                                fontWeight: 500
+                                                fontWeight: 500,
+                                                marginTop: 2
                                             }}>
                                                 <Building2 size={10} style={{ verticalAlign: "-2px", marginRight: 3 }} />
                                                 {b.manufacturerOrgName}
-                                            </span>
+                                            </div>
                                         )}
                                     </div>
                                 </div>
                                 {isExpanded && (
                                     <div className="kv" style={{ marginTop: 8, fontSize: 12, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                                        <div>Ingredients</div><div>{b.ingredientCount}</div>
-                                        {b.manufacturerOrgName && (<><div>Manufacturer Org</div><div style={{ fontWeight: 600 }}>{b.manufacturerOrgName}</div></>)}
-                                        <div>Manufacturer</div><div><CopyAddress address={b.manufacturerWallet} /></div>
-                                        {b.createdAt && (
-                                            <>
-                                                <div>Created</div>
-                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
-                                                </div>
-                                            </>
-                                        )}
                                         {b.flagged && (
                                             <>
                                                 <div>Flag Reason</div>
@@ -354,6 +344,24 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                                 </div>
                                             </>
                                         )}
+                                        {b.createdAt && (
+                                            <>
+                                                <div>Created</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.createdAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        {b.certifiedAt && (
+                                            <>
+                                                <div>Certified</div>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                                    <Calendar size={10} style={{ opacity: 0.5 }} />{formatDate(b.certifiedAt)}
+                                                </div>
+                                            </>
+                                        )}
+                                        <div>Ingredients</div><div>{b.ingredientCount}</div>
+                                        <div>Manufacturer</div><div><CopyAddress address={b.manufacturerWallet} /></div>
                                         <div>Batch PDA</div><div><CopyAddress address={pubkey} /></div>
                                     </div>
                                 )}

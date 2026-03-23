@@ -43,12 +43,14 @@ function PanelTabs({
   active,
   setActive,
   disabled,
+  roleGate,
 }: {
   active: PanelKey;
   setActive: (k: PanelKey) => void;
   disabled: boolean;
+  roleGate: any;
 }) {
-  const tabs: { key: PanelKey; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { key: PanelKey; label: string; icon: React.ReactNode }[] = [
     { key: "overview", label: "Overview", icon: <LayoutDashboard size={14} /> },
     { key: "apply", label: "Apply Role", icon: <UserPlus size={14} /> },
     { key: "supplier", label: "Supplier", icon: <Wheat size={14} /> },
@@ -58,6 +60,16 @@ function PanelTabs({
     { key: "trace", label: "Trace", icon: <ScanSearch size={14} /> },
     { key: "admin", label: "Admin", icon: <ShieldCheck size={14} /> },
   ];
+
+  const tabs = allTabs.filter(tab => {
+    // Only hide Apply Role tab if user is already approved for any role
+    if (tab.key === "apply") {
+      return !roleGate.isApproved;
+    }
+    
+    // Keep all other tabs visible (like before)
+    return true;
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -229,7 +241,7 @@ export default function App() {
 
       <div className="container">
       {/* Tabs */}
-      <PanelTabs active={activePanel} setActive={setActivePanel} disabled={false} />
+      <PanelTabs active={activePanel} setActive={setActivePanel} disabled={false} roleGate={roleGate} />
 
       {/* ─── OVERVIEW ─── */}
       {activePanel === "overview" && (
@@ -327,11 +339,13 @@ export default function App() {
               <div className="hr" />
 
               <div className="quick-nav-grid">
-                <button className="quick-nav-item" onClick={() => setActivePanel("apply")}>
-                  <UserPlus size={18} />
-                  <span>Apply Role</span>
-                  <ArrowRight size={13} className="nav-arrow" />
-                </button>
+                {!roleGate.isApproved && (
+                  <button className="quick-nav-item" onClick={() => setActivePanel("apply")}>
+                    <UserPlus size={18} />
+                    <span>Apply Role</span>
+                    <ArrowRight size={13} className="nav-arrow" />
+                  </button>
+                )}
                 <button className="quick-nav-item" disabled={!roleGate.isSupplier} onClick={() => setActivePanel("supplier")}>
                   <Wheat size={18} />
                   <span>Supplier</span>
@@ -537,14 +551,16 @@ export default function App() {
               <h2 className="section-heading">Supplier Panel</h2>
               <p className="section-sub">
                 Access restricted. You must be an Approved Supplier to interact with this panel.
-                Apply for the Supplier role and wait for Authority approval.
+                {!roleGate.isApproved && " Apply for the Supplier role and wait for Authority approval."}
               </p>
-              <div style={{ marginTop: 14 }}>
-                <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
-                  <UserPlus size={14} />
-                  Apply for a Role
-                </button>
-              </div>
+              {!roleGate.isApproved && (
+                <div style={{ marginTop: 14 }}>
+                  <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
+                    <UserPlus size={14} />
+                    Apply for a Role
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {roleGate.isSupplier && <SupplierPanel />}
@@ -559,14 +575,16 @@ export default function App() {
               <h2 className="section-heading">Manufacturer Panel</h2>
               <p className="section-sub">
                 Access restricted. You must be an Approved Manufacturer to interact with this panel.
-                Apply for the Manufacturer role and wait for Authority approval.
+                {!roleGate.isApproved && " Apply for the Manufacturer role and wait for Authority approval."}
               </p>
-              <div style={{ marginTop: 14 }}>
-                <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
-                  <UserPlus size={14} />
-                  Apply for a Role
-                </button>
-              </div>
+              {!roleGate.isApproved && (
+                <div style={{ marginTop: 14 }}>
+                  <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
+                    <UserPlus size={14} />
+                    Apply for a Role
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {roleGate.isManufacturer && <ManufacturerPanel />}
@@ -581,14 +599,16 @@ export default function App() {
               <h2 className="section-heading">Certifier Panel</h2>
               <p className="section-sub">
                 Access restricted. You must be an Approved Certifier to interact with this panel.
-                Apply for the Certifier role and wait for Authority approval.
+                {!roleGate.isApproved && " Apply for the Certifier role and wait for Authority approval."}
               </p>
-              <div style={{ marginTop: 14 }}>
-                <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
-                  <UserPlus size={14} />
-                  Apply for a Role
-                </button>
-              </div>
+              {!roleGate.isApproved && (
+                <div style={{ marginTop: 14 }}>
+                  <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
+                    <UserPlus size={14} />
+                    Apply for a Role
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {roleGate.isCertifier && <CertifierPanel />}
@@ -603,14 +623,16 @@ export default function App() {
               <h2 className="section-heading">Distributor Panel</h2>
               <p className="section-sub">
                 Access restricted. You must be an Approved Distributor to interact with this panel.
-                Apply for the Distributor role and wait for Authority approval.
+                {!roleGate.isApproved && " Apply for the Distributor role and wait for Authority approval."}
               </p>
-              <div style={{ marginTop: 14 }}>
-                <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
-                  <UserPlus size={14} />
-                  Apply for a Role
-                </button>
-              </div>
+              {!roleGate.isApproved && (
+                <div style={{ marginTop: 14 }}>
+                  <button className="green-btn" disabled={!publicKey} onClick={() => setActivePanel("apply")}>
+                    <UserPlus size={14} />
+                    Apply for a Role
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {roleGate.isDistributor && <DistributorPanel />}

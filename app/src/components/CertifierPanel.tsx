@@ -10,6 +10,7 @@ import {
     Calendar,
     ChevronUp,
     ChevronRight,
+    ChevronDown,
     Flag,
     AlertTriangle,
     Building2,
@@ -22,7 +23,8 @@ import { useFlagBatch } from "../solana/useFlagBatch";
 import { useParticipant } from "../solana/useParticipant";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
-import { BATCH_FLAG_CATEGORIES, FLAG_CATEGORY_LABELS, FLAG_CATEGORY_OPTIONS } from "../types/flags";
+import { BATCH_FLAG_CATEGORIES, FLAG_CATEGORY_LABELS } from "../types/flags";
+import type { BatchFlagCategoryType } from "../types/flags";
 
 function formatDate(unix: number | null | undefined): string {
     if (!unix) return "—";
@@ -33,6 +35,11 @@ function formatDate(unix: number | null | undefined): string {
 }
 
 const DEFAULT_VISIBLE = 3;
+
+const FLAG_CATEGORY_OPTIONS = BATCH_FLAG_CATEGORIES.map(category => ({
+    value: category,
+    label: FLAG_CATEGORY_LABELS[category]
+}));
 
 export function CertifierPanel() {
     const participant = useParticipant();
@@ -54,8 +61,9 @@ export function CertifierPanel() {
     const [pendingBatchesPage, setPendingBatchesPage] = useState(1);
     const [certifiedBatchesPage, setCertifiedBatchesPage] = useState(1);
     const [flaggingBatch, setFlaggingBatch] = useState<string | null>(null);
-    const [flagCategory, setFlagCategory] = useState<string>(BATCH_FLAG_CATEGORIES[0]);
+    const [flagCategory, setFlagCategory] = useState<BatchFlagCategoryType>(BATCH_FLAG_CATEGORIES[0]);
     const [flagReason, setFlagReason] = useState("");
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
     function toggleExpanded(pk: string) {
@@ -141,17 +149,19 @@ export function CertifierPanel() {
     }
 
     async function handleFlagBatch(batchPubkey: string, category: string, reason: string) {
-        if (!reason.trim()) {
-            toast("error", "Missing reason", "Please provide a reason for flagging this batch.");
+        if (category === "Other" && !reason.trim()) {
+            toast("error", "Missing reason", "Please provide a specific reason when selecting 'Other' category.");
             return;
         }
 
-        // Combine category and reason for on-chain storage
+        // Use category as reason for non-"Other", combine for "Other"
         const categoryLabel = FLAG_CATEGORY_LABELS[category as keyof typeof FLAG_CATEGORY_LABELS] || category;
-        const combinedReason = `[${categoryLabel}] ${reason}`;
+        const finalReason = category === "Other" 
+            ? `[${categoryLabel}] ${reason}`
+            : categoryLabel;
 
         try {
-            const tx = await flagBatch(new PublicKey(batchPubkey), combinedReason);
+            const tx = await flagBatch(new PublicKey(batchPubkey), finalReason);
             if (tx) {
                 toast("success", "Batch flagged", "The batch has been flagged successfully.");
                 await refreshBatches();
@@ -429,7 +439,7 @@ export function CertifierPanel() {
             </div>
 
             {/* Flag Certified Batches */}
-            <div className="card">
+            <div className="card" style={{ gridColumn: "1 / -1" }}>
                 <h2 className="section-heading">Flag Certified Batches</h2>
                 <p className="section-sub">
                     Flag certified batches that have issues or require investigation. This creates a permanent
@@ -567,92 +577,234 @@ export function CertifierPanel() {
 
         {/* Flag Batch Dialog */}
         {flaggingBatch && (
-            <div style={{ 
-                position: "fixed", 
-                top: 0, left: 0, right: 0, bottom: 0, 
-                backgroundColor: "rgba(0,0,0,0.5)", 
-                display: "flex", alignItems: "center", justifyContent: "center",
-                zIndex: 1000 
-            }}>
+            <>
                 <div style={{ 
-                    backgroundColor: "white", 
-                    padding: 24, 
-                    borderRadius: 8, 
-                    maxWidth: 450, 
-                    width: "90%",
-                    boxShadow: "0 4px 20px rgba(0,0,0,0.15)"
+                    position: "fixed", 
+                    top: 0, left: 0, right: 0, bottom: 0, 
+                    backgroundColor: "rgba(0,0,0,0.4)", 
+                    backdropFilter: "blur(6px)",
+                    borderRadius: "12px",
+                    zIndex: 999
+                }} />
+                <div style={{ 
+                    position: "fixed", 
+                    top: 0, left: 0, right: 0, bottom: 0, 
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    zIndex: 1000
                 }}>
-                    <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 600 }}>
-                        <Flag size={16} style={{ verticalAlign: "-2px", marginRight: 8 }} />
-                        Flag Batch
-                    </h3>
-                    <p style={{ margin: "0 0 16px 0", color: "#64748b", fontSize: 14 }}>
-                        Please select a category and provide a reason for flagging this batch. This will be recorded permanently on-chain.
-                    </p>
+                    <div style={{ 
+                        backgroundColor: "#f1f5f9", 
+                        padding: 32, 
+                        borderRadius: 12, 
+                        maxWidth: 480, 
+                        width: "90%",
+                        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
+                        border: "1px solid #cbd5e1"
+                    }}>
+                        <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
+                            <div style={{ 
+                                width: 40, 
+                                height: 40, 
+                                borderRadius: 8, 
+                                backgroundColor: "#fef2f2", 
+                                display: "flex", 
+                                alignItems: "center", 
+                                justifyContent: "center",
+                                marginRight: 12
+                            }}>
+                                <AlertTriangle size={20} style={{ color: "#dc2626" }} />
+                            </div>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: 20, fontWeight: 600, color: "#1e293b" }}>
+                                    Flag Batch
+                                </h3>
+                                <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
+                                    This action will be recorded permanently on-chain
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <div style={{ 
+                            backgroundColor: "#fef2f2", 
+                            padding: 12, 
+                            borderRadius: 8, 
+                            marginBottom: 24,
+                            border: "1px solid #fecaca"
+                        }}>
+                            <p style={{ margin: 0, color: "#991b1b", fontSize: 13, fontWeight: 500 }}>
+                                Flagging a batch indicates serious issues that require investigation. This action cannot be undone.
+                            </p>
+                        </div>
                     
-                    <div style={{ marginBottom: 16 }}>
-                        <label style={{ display: "block", marginBottom: 4, fontSize: 14, fontWeight: 500 }}>Category</label>
-                        <select
-                            value={flagCategory}
-                            onChange={(e) => setFlagCategory(e.target.value)}
-                            style={{ 
-                                width: "100%",
-                                padding: "8px 12px",
-                                border: "1px solid #e2e8f0",
-                                borderRadius: "6px",
-                                fontSize: 14,
-                                backgroundColor: "white",
-                            }}
-                        >
-                            {FLAG_CATEGORY_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
+                    <div style={{ marginBottom: 20 }}>
+                        <label style={{ display: "block", marginBottom: 6, fontSize: 14, fontWeight: 600, color: "#1e293b" }}>
+                            Flag Category
+                        </label>
+                        <div style={{ position: "relative" }}>
+                            <div
+                                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                                style={{ 
+                                    width: "100%",
+                                    padding: "12px 14px",
+                                    border: "2px solid #e2e8f0",
+                                    borderRadius: 10,
+                                    fontSize: 14,
+                                    fontWeight: 500,
+                                    backgroundColor: "#ffffff",
+                                    color: "#1e293b",
+                                    fontFamily: "inherit",
+                                    cursor: "pointer",
+                                    transition: "border-color 0.2s ease",
+                                    outline: "none",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    position: "relative"
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.borderColor = "#cbd5e1";
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.borderColor = "#e2e8f0";
+                                }}
+                                onMouseDown={(e) => {
+                                    e.currentTarget.style.borderColor = "#94a3b8";
+                                }}
+                                onMouseUp={(e) => {
+                                    e.currentTarget.style.borderColor = "#cbd5e1";
+                                }}
+                            >
+                                <span>{FLAG_CATEGORY_OPTIONS.find(opt => opt.value === flagCategory)?.label || "Select category"}</span>
+                                <ChevronDown size={16} style={{ 
+                                    color: "#64748b",
+                                    position: "absolute",
+                                    right: "14px",
+                                    top: "50%",
+                                    transform: "translateY(-50%)"
+                                }} />
+                            </div>
+                            
+                            {isDropdownOpen && (
+                                <div style={{
+                                    position: "absolute",
+                                    top: "100%",
+                                    left: 0,
+                                    right: 0,
+                                    marginTop: "4px",
+                                    backgroundColor: "#ffffff",
+                                    border: "2px solid #e2e8f0",
+                                    borderRadius: 10,
+                                    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+                                    zIndex: 1000,
+                                    maxHeight: "200px",
+                                    overflowY: "auto"
+                                }}>
+                                    {FLAG_CATEGORY_OPTIONS.map((option) => (
+                                        <div
+                                            key={option.value}
+                                            onClick={() => {
+                                                setFlagCategory(option.value);
+                                                setIsDropdownOpen(false);
+                                            }}
+                                            style={{ 
+                                                padding: "10px 14px",
+                                                backgroundColor: "#ffffff",
+                                                color: "#1e293b",
+                                                fontSize: 14,
+                                                fontWeight: 500,
+                                                cursor: "pointer",
+                                                transition: "all 0.2s ease",
+                                                borderBottom: "1px solid #f1f5f9"
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                e.currentTarget.style.backgroundColor = "#fef2f2";
+                                                e.currentTarget.style.color = "#991b1b";
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                e.currentTarget.style.backgroundColor = "#ffffff";
+                                                e.currentTarget.style.color = "#1e293b";
+                                            }}
+                                        >
+                                            {option.label}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
 
-                    <div style={{ marginBottom: 16 }}>
-                        <label style={{ display: "block", marginBottom: 4, fontSize: 14, fontWeight: 500 }}>Reason</label>
-                        <textarea
-                            value={flagReason}
-                            onChange={(e) => setFlagReason(e.target.value)}
-                            placeholder="Enter detailed reason for flagging..."
-                            style={{ 
-                                width: "100%", 
-                                height: 80, 
-                                padding: 8, 
-                                border: "1px solid #e2e8f0", 
-                                borderRadius: 4, 
-                                fontSize: 14,
-                                resize: "vertical",
-                                fontFamily: "inherit"
-                            }}
-                        />
-                    </div>
+                    {flagCategory === "Other" && (
+                        <div style={{ marginBottom: 20 }}>
+                            <label style={{ display: "block", marginBottom: 6, fontSize: 14, fontWeight: 600, color: "#1e293b" }}>
+                                Specific Reason <span style={{ color: "#dc2626", fontWeight: 400 }}>*</span>
+                            </label>
+                            <textarea
+                                value={flagReason}
+                                onChange={(e) => setFlagReason(e.target.value)}
+                                placeholder="Please provide detailed information about why this batch is being flagged..."
+                                style={{ 
+                                    width: "100%", 
+                                    height: 100, 
+                                    padding: 10, 
+                                    border: "1px solid #cbd5e1", 
+                                    borderRadius: 8, 
+                                    fontSize: 14,
+                                    resize: "vertical",
+                                    fontFamily: "inherit",
+                                    backgroundColor: "#ffffff",
+                                    color: "#1e293b"
+                                }}
+                            />
+                        </div>
+                    )}
 
-                    <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
+                    <div style={{ display: "flex", gap: 12, marginTop: 24, justifyContent: "flex-end" }}>
                         <button
-                            className="roleBtn"
+                            className="secondary-btn"
                             onClick={() => {
                                 setFlaggingBatch(null);
                                 setFlagCategory(BATCH_FLAG_CATEGORIES[0]);
                                 setFlagReason("");
                             }}
+                            style={{
+                                padding: "10px 20px",
+                                fontSize: 14,
+                                fontWeight: 500,
+                                borderRadius: 8,
+                                border: "1px solid #cbd5e1",
+                                backgroundColor: "#ffffff",
+                                color: "#475569",
+                                cursor: "pointer"
+                            }}
                         >
                             Cancel
                         </button>
                         <button
-                            className="roleBtn"
+                            className="danger-btn"
                             onClick={() => flaggingBatch && handleFlagBatch(flaggingBatch, flagCategory, flagReason)}
-                            disabled={!flagReason.trim() || flagLoading}
+                            disabled={(flagCategory === "Other" && !flagReason.trim()) || flagLoading}
+                            style={{
+                                padding: "10px 20px",
+                                fontSize: 14,
+                                fontWeight: 600,
+                                borderRadius: 8,
+                                border: "1px solid #dc2626",
+                                backgroundColor: "#dc2626",
+                                color: "white",
+                                cursor: (flagCategory === "Other" && !flagReason.trim()) || flagLoading ? "not-allowed" : "pointer",
+                                opacity: (flagCategory === "Other" && !flagReason.trim()) || flagLoading ? 0.5 : 1,
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 6
+                            }}
                         >
-                            <Flag size={14} style={{ verticalAlign: "-3px", marginRight: 4 }} />
-                            Flag Batch
+                            <Flag size={14} />
+                            {flagLoading ? "Flagging..." : "Flag Batch"}
                         </button>
                     </div>
                 </div>
-            </div>
+                </div>
+            </>
         )}
     </div>
     );
