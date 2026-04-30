@@ -499,6 +499,7 @@ pub enum Role {
     Supplier,
     Manufacturer,
     Certifier,
+    Distributor,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, InitSpace)]
