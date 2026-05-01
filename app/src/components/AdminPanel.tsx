@@ -17,6 +17,8 @@ import { useAuthority } from "../solana/useAuthority";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 import { profilePda } from "../solana/pdas";
+import { timeRpc, formatDuration } from "../solana/txTiming";
+import { parseTxError } from "../solana/txErrors";
 
 const DEFAULT_VISIBLE = 3;
 
@@ -132,26 +134,25 @@ export function AdminPanel() {
         try {
             setBusy(true);
 
-            const tx = await program.methods
-                .initializeAuthority()
-                .accounts({
-                    authority: authority.pda,
-                    authorityKey: (program.provider as any).wallet.publicKey,
-                    systemProgram: SystemProgram.programId,
-                })
-                .rpc();
+            const { tx, durationMs } = await timeRpc(
+                program.methods
+                    .initializeAuthority()
+                    .accounts({
+                        authority: authority.pda,
+                        authorityKey: (program.provider as any).wallet.publicKey,
+                        systemProgram: SystemProgram.programId,
+                    }),
+                "confirmed",
+                program.provider.connection
+            );
 
-            toast("success", "Authority initialized", `Tx: ${tx.slice(0, 20)}...`);
+            toast("success", "Authority initialized", `Confirmed in ${formatDuration(durationMs)} • Tx: ${tx.slice(0, 16)}...`);
             await authority.refresh();
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await authority.refresh();
-            } else {
-                toast("error", "Initialization failed", msg);
-            }
+            const fe = parseTxError(e, "Initialization");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) await authority.refresh();
         } finally {
             setBusy(false);
         }
@@ -185,25 +186,24 @@ export function AdminPanel() {
         try {
             setBusy(true);
 
-            const tx = await program.methods
-                .approveParticipant(approved)
-                .accounts({
-                    participant: targetPda,
-                    approver: (program.provider as any).wallet.publicKey,
-                })
-                .rpc();
+            const { tx, durationMs } = await timeRpc(
+                program.methods
+                    .approveParticipant(approved)
+                    .accounts({
+                        participant: targetPda,
+                        approver: (program.provider as any).wallet.publicKey,
+                    }),
+                "confirmed",
+                program.provider.connection
+            );
 
-            toast("success", `Participant ${approved ? "approved" : "rejected"}`, `Tx: ${tx.slice(0, 20)}...`);
+            toast("success", `Participant ${approved ? "approved" : "rejected"}`, `Confirmed in ${formatDuration(durationMs)} • Tx: ${tx.slice(0, 16)}...`);
             fetchPending();
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Try refreshing.");
-                fetchPending();
-            } else {
-                toast("error", "Failed to update participant", msg);
-            }
+            const fe = parseTxError(e, "Participant update");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) fetchPending();
         } finally {
             setBusy(false);
         }

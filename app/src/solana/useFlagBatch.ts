@@ -4,6 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { useParticipant } from "./useParticipant";
 import { batchFlagPda } from "./pdas";
+import { timeRpc } from "./txTiming";
 
 export function useFlagBatch() {
   const program = useProgram();
@@ -17,7 +18,7 @@ export function useFlagBatch() {
   async function flagBatch(
     batchPubkey: PublicKey,
     reason: string
-  ): Promise<string | null> {
+  ): Promise<{ tx: string; durationMs: number } | null> {
     if (!program) {
       setError("Program not available");
       return null;
@@ -44,18 +45,21 @@ export function useFlagBatch() {
     try {
       const flagPda = batchFlagPda(batchPubkey);
       
-      const tx = await program.methods
-        .flagBatch(reason)
-        .accounts({
-          certifier: participant.pda,
-          batch: batchPubkey,
-          flag: flagPda,
-          certifierPayer: publicKey,
-          systemProgram: PublicKey.default,
-        })
-        .rpc();
+      const { tx, durationMs } = await timeRpc(
+        program.methods
+          .flagBatch(reason)
+          .accounts({
+            certifier: participant.pda,
+            batch: batchPubkey,
+            flag: flagPda,
+            certifierPayer: publicKey,
+            systemProgram: PublicKey.default,
+          }),
+        "confirmed",
+        program.provider.connection
+      );
 
-      return tx;
+      return { tx, durationMs };
     } catch (e: any) {
       console.error("Failed to flag batch:", e);
       const errorMessage = e?.message || "Failed to flag batch";

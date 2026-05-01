@@ -27,6 +27,8 @@ import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 import { TruncatedText } from "./TruncatedText";
 import { BATCH_FLAG_CATEGORIES, FLAG_CATEGORY_LABELS } from "../types/flags";
+import { formatDuration } from "../solana/txTiming";
+import { parseTxError } from "../solana/txErrors";
 import type { BatchFlagCategoryType } from "../types/flags";
 
 function formatDate(unix: number | null | undefined): string {
@@ -90,18 +92,14 @@ export function CertifierPanel() {
         setWorking(true);
 
         try {
-            await verifyIngredient(pubkey, true);
-            toast("success", "Ingredient approved", "Halal status set to Approved.");
+            const { durationMs } = await verifyIngredient(pubkey, true);
+            toast("success", "Ingredient approved", `Halal status set to Approved. Confirmed in ${formatDuration(durationMs)}.`);
             await refresh();
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await refresh();
-            } else {
-                toast("error", "Verification failed", msg);
-            }
+            const fe = parseTxError(e, "Verification");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) await refresh();
         }
 
         setWorking(false);
@@ -111,18 +109,14 @@ export function CertifierPanel() {
         setWorking(true);
 
         try {
-            await verifyIngredient(pubkey, false);
-            toast("success", "Ingredient rejected", "Halal status set to Rejected.");
+            const { durationMs } = await verifyIngredient(pubkey, false);
+            toast("success", "Ingredient rejected", `Halal status set to Rejected. Confirmed in ${formatDuration(durationMs)}.`);
             await refresh();
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await refresh();
-            } else {
-                toast("error", "Rejection failed", msg);
-            }
+            const fe = parseTxError(e, "Rejection");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) await refresh();
         }
 
         setWorking(false);
@@ -134,18 +128,14 @@ export function CertifierPanel() {
         setWorking(true);
 
         try {
-            await issueCertificate(batchPubkey, certificateId);
-            toast("success", "Batch certified", `Certificate ${certificateId} issued on-chain.`);
+            const { durationMs } = await issueCertificate(batchPubkey, certificateId);
+            toast("success", "Batch certified", `Certificate ${certificateId} issued on-chain. Confirmed in ${formatDuration(durationMs)}.`);
             await refreshBatches();
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await refreshBatches();
-            } else {
-                toast("error", "Certification failed", msg);
-            }
+            const fe = parseTxError(e, "Certification");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) await refreshBatches();
         }
 
         setWorking(false);
@@ -164,9 +154,9 @@ export function CertifierPanel() {
             : categoryLabel;
 
         try {
-            const tx = await flagBatch(new PublicKey(batchPubkey), finalReason);
-            if (tx) {
-                toast("success", "Batch flagged", "The batch has been flagged successfully.");
+            const res = await flagBatch(new PublicKey(batchPubkey), finalReason);
+            if (res) {
+                toast("success", "Batch flagged", `The batch has been flagged successfully. Confirmed in ${formatDuration(res.durationMs)}.`);
                 await refreshBatches();
                 setFlaggingBatch(null);
                 setFlagCategory(BATCH_FLAG_CATEGORIES[0]);
@@ -174,13 +164,9 @@ export function CertifierPanel() {
             }
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await refreshBatches();
-            } else {
-                toast("error", "Flag failed", msg);
-            }
+            const fe = parseTxError(e, "Flag");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) await refreshBatches();
         }
     }
 

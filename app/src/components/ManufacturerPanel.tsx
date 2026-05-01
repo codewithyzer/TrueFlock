@@ -16,6 +16,8 @@ import {
 import { useIngredients } from "../solana/useIngredients";
 import { useBatches } from "../solana/useBatches";
 import { useParticipant } from "../solana/useParticipant";
+import { formatDuration } from "../solana/txTiming";
+import { parseTxError } from "../solana/txErrors";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 import { TruncatedText } from "./TruncatedText";
@@ -80,16 +82,14 @@ export function ManufacturerPanel() {
 
         try {
             const res = await batches.createBatch(batchIdNum, keys);
-            toast("success", "Batch created", `Tx: ${res.tx.slice(0, 20)}...`);
+            toast("success", "Batch created", `Confirmed in ${formatDuration(res.durationMs)} • Tx: ${res.tx.slice(0, 16)}...`);
             setSelected(new Set());
         } catch (err: any) {
             console.error(err);
-            const msg = err?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+            const fe = parseTxError(err, "Batch creation");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) {
                 await batches.refresh();
-            } else {
-                toast("error", "Failed to create batch", msg);
             }
         }
     }

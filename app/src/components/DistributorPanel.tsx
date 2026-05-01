@@ -14,6 +14,8 @@ import {
 import { useParticipant } from "../solana/useParticipant";
 import { useAllBatches } from "../solana/useAllBatches";
 import { useDistributeBatch } from "../solana/useDistributeBatch";
+import { formatDuration } from "../solana/txTiming";
+import { parseTxError } from "../solana/txErrors";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 
@@ -73,19 +75,18 @@ export function DistributorPanel() {
 
         try {
             const res = await distributeBatch(batchPubkey, destination.trim());
-            toast("success", "Batch distributed", `Tx: ${res.tx.slice(0, 20)}...`);
+            toast("success", "Batch distributed", `Confirmed in ${formatDuration(res.durationMs)} • Tx: ${res.tx.slice(0, 16)}...`);
             setDestination("");
             await refresh();
         } catch (e: any) {
             console.error(e);
             const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                await refresh();
-            } else if (msg.includes("already in use")) {
+            if (msg.includes("already in use")) {
                 toast("info", "Already distributed", "This batch has already been distributed.");
             } else {
-                toast("error", "Distribution failed", msg);
+                const fe = parseTxError(e, "Distribution");
+                toast(fe.kind, fe.title, fe.message);
+                if (fe.alreadyProcessed || fe.timedOut) await refresh();
             }
         }
 

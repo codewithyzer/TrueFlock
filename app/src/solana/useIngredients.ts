@@ -5,6 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { participantPda, authorityPda, ingredientPda } from "./pdas";
 import { fetchProfileForParticipant } from "./useParticipantProfile";
+import { timeRpc } from "./txTiming";
 
 type HalalName = "Pending" | "Approved" | "Rejected" | "Unknown";
 
@@ -148,20 +149,23 @@ export function useIngredients(options?: {
       setError(null);
 
       try {
-        const tx = await program.methods
-          .createIngredient(ingredientId, name, description)
-          .accounts({
-            authority: authPda,
-            supplier: supplierParticipantPda,
-            ingredient: ingPda,
-            supplierPayer: publicKey,
-            systemProgram: SystemProgram.programId,
-          })
-          .rpc();
+        const { tx, durationMs } = await timeRpc(
+          program.methods
+            .createIngredient(ingredientId, name, description)
+            .accounts({
+              authority: authPda,
+              supplier: supplierParticipantPda,
+              ingredient: ingPda,
+              supplierPayer: publicKey,
+              systemProgram: SystemProgram.programId,
+            }),
+          "confirmed",
+          program.provider.connection
+        );
 
         await refresh();
 
-        return { tx, ingredientPda: ingPda };
+        return { tx, durationMs, ingredientPda: ingPda };
       } finally {
         setCreating(false);
       }

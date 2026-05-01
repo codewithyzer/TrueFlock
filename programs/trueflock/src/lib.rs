@@ -197,6 +197,34 @@ pub mod trueflock {
 
         Ok(())
     }
+
+    pub fn distribute_batch(ctx: Context<DistributeBatch>, destination: String) -> Result<()> {
+        require!(
+            ctx.accounts.batch.certified,
+            TrueFlockError::BatchNotCertified
+        );
+        require!(
+            destination.len() <= 200,
+            TrueFlockError::DestinationTooLong
+        );
+
+        let distribution = &mut ctx.accounts.distribution;
+        distribution.batch = ctx.accounts.batch.key();
+        distribution.distributor_participant = ctx.accounts.distributor.key();
+        distribution.distributor_wallet = ctx.accounts.distributor.wallet;
+        distribution.destination = destination;
+        distribution.distributed_at = Clock::get()?.unix_timestamp;
+        distribution.bump = ctx.bumps.distribution;
+
+        emit!(AuditEvent {
+            action: "distribute_batch".to_string(),
+            actor: ctx.accounts.distributor_payer.key(),
+            related_account: ctx.accounts.distribution.key(),
+            timestamp: Clock::get()?.unix_timestamp,
+        });
+
+        Ok(())
+    }
 }
 
 #[event]
@@ -415,6 +443,31 @@ pub struct FlagBatch<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct DistributeBatch<'info> {
+    #[account(
+        constraint = distributor.role == Role::Distributor @ TrueFlockError::InvalidRole,
+        constraint = distributor.approval_status == ApprovalStatus::Approved @ TrueFlockError::NotApproved
+    )]
+    pub distributor: Account<'info, Participant>,
+
+    pub batch: Account<'info, FeedBatch>,
+
+    #[account(
+        init,
+        payer = distributor_payer,
+        space = 8 + Distribution::INIT_SPACE,
+        seeds = [b"distribution", batch.key().as_ref()],
+        bump
+    )]
+    pub distribution: Account<'info, Distribution>,
+
+    #[account(mut)]
+    pub distributor_payer: Signer<'info>,
+
+    pub system_program: Program<'info, System>,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct Authority {
@@ -494,6 +547,18 @@ pub struct BatchFlag {
     pub bump: u8,
 }
 
+#[account]
+#[derive(InitSpace)]
+pub struct Distribution {
+    pub batch: Pubkey,
+    pub distributor_participant: Pubkey,
+    pub distributor_wallet: Pubkey,
+    #[max_len(200)]
+    pub destination: String,
+    pub distributed_at: i64,
+    pub bump: u8,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, InitSpace)]
 pub enum Role {
     Supplier,
@@ -531,4 +596,6 @@ pub enum TrueFlockError {
     AlreadyCertified,
     #[msg("Batch not certified")]
     BatchNotCertified,
+    #[msg("Destination string too long (max 200 characters)")]
+    DestinationTooLong,
 }

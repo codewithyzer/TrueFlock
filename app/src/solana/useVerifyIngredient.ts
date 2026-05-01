@@ -3,6 +3,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { authorityPda, participantPda } from "./pdas";
+import { timeRpc } from "./txTiming";
 
 export function useVerifyIngredient() {
   const { publicKey } = useWallet();
@@ -24,17 +25,20 @@ export function useVerifyIngredient() {
     setLoading(true);
 
     try {
-      const tx = await program.methods
-        .verifyIngredient(approved)
-        .accounts({
-          authority,
-          certifier: certifierParticipant,
-          ingredient,
-          certifierPayer: publicKey,
-        })
-        .rpc();
+      const { tx, durationMs } = await timeRpc(
+        program.methods
+          .verifyIngredient(approved)
+          .accounts({
+            authority,
+            certifier: certifierParticipant,
+            ingredient,
+            certifierPayer: publicKey,
+          }),
+        "confirmed",
+        program.provider.connection
+      );
 
-      return tx;
+      return { tx, durationMs };
     } finally {
       setLoading(false);
     }

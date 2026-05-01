@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { useParticipant } from "../solana/useParticipant";
 import { useIngredients } from "../solana/useIngredients";
+import { formatDuration } from "../solana/txTiming";
+import { parseTxError } from "../solana/txErrors";
 import { useToast } from "./Toast";
 import { CopyAddress } from "./CopyAddress";
 import { TruncatedText } from "./TruncatedText";
@@ -71,18 +73,16 @@ export function SupplierPanel() {
 
         try {
             const res = await ingredients.createIngredient(idNum, name.trim(), description.trim());
-            toast("success", "Ingredient created", `Tx: ${res.tx.slice(0, 20)}...`);
+            toast("success", "Ingredient created", `Confirmed in ${formatDuration(res.durationMs)} • Tx: ${res.tx.slice(0, 16)}...`);
 
             setName("");
             setDescription("");
         } catch (e: any) {
             console.error(e);
-            const msg = e?.message ?? "";
-            if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
+            const fe = parseTxError(e, "Ingredient creation");
+            toast(fe.kind, fe.title, fe.message);
+            if (fe.alreadyProcessed || fe.timedOut) {
                 await ingredients.refresh();
-            } else {
-                toast("error", "Failed to create ingredient", msg);
             }
         }
     }

@@ -3,6 +3,7 @@ import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { authorityPda, participantPda } from "./pdas";
+import { timeRpc } from "./txTiming";
 
 export function useIssueCertificate() {
   const { publicKey } = useWallet();
@@ -26,19 +27,22 @@ export function useIssueCertificate() {
     setLoading(true);
 
     try {
-      const tx = await program.methods
-        .issueCertificate(certificateId)
-        .accounts({
-          authority,
-          certifier,
-          batch,
-          certificate: certificatePda,
-          certifierPayer: publicKey,
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc();
+      const { tx, durationMs } = await timeRpc(
+        program.methods
+          .issueCertificate(certificateId)
+          .accounts({
+            authority,
+            certifier,
+            batch,
+            certificate: certificatePda,
+            certifierPayer: publicKey,
+            systemProgram: SystemProgram.programId,
+          }),
+        "confirmed",
+        program.provider.connection
+      );
 
-      return tx;
+      return { tx, durationMs };
     } finally {
       setLoading(false);
     }

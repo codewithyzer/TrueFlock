@@ -27,6 +27,8 @@ import {
 import { useProgram } from "./solana/useProgram";
 import { useParticipant } from "./solana/useParticipant";
 import { useParticipantProfile } from "./solana/useParticipantProfile";
+import { timeRpc, formatDuration } from "./solana/txTiming";
+import { parseTxError } from "./solana/txErrors";
 import { useToast } from "./components/Toast";
 import { CopyAddress } from "./components/CopyAddress";
 
@@ -180,15 +182,18 @@ export default function App() {
               ? { distributor: {} }
               : { manufacturer: {} };
 
-      const tx = await program.methods
-        .applyRole(roleArg)
-        .accounts({
-          applicant: publicKey,
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc();
+      const { tx, durationMs } = await timeRpc(
+        program.methods
+          .applyRole(roleArg)
+          .accounts({
+            applicant: publicKey,
+            systemProgram: SystemProgram.programId,
+          }),
+        "confirmed",
+        program.provider.connection
+      );
 
-      toast("success", `Applied as ${role}`, `Tx: ${tx.slice(0, 20)}...`);
+      toast("success", `Applied as ${role}`, `Confirmed in ${formatDuration(durationMs)} • Tx: ${tx.slice(0, 16)}...`);
       await participant.refresh();
 
       // Set organization name if provided
@@ -199,8 +204,8 @@ export default function App() {
         let profileSaved = false;
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            await profile.setProfile(orgName.trim());
-            toast("success", "Profile saved", `Organization: ${orgName.trim()}`);
+            const res = await profile.setProfile(orgName.trim());
+            toast("success", "Profile saved", `Organization: ${orgName.trim()} • Confirmed in ${formatDuration(res.durationMs)}`);
             profileSaved = true;
             break;
           } catch (profileErr: any) {
@@ -217,14 +222,9 @@ export default function App() {
       setActivePanel("overview");
     } catch (err: any) {
       console.error(err);
-      // Check if the error is actually a successful tx that failed confirmation
-      const msg = err?.message ?? "";
-      if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-        toast("info", "Transaction sent", "Tx sent but confirmation timed out. Refreshing status...");
-        await participant.refresh();
-      } else {
-        toast("error", "Failed to apply role", msg || "Check console for details.");
-      }
+      const fe = parseTxError(err, "Role application");
+      toast(fe.kind, fe.title, fe.message);
+      if (fe.alreadyProcessed || fe.timedOut) await participant.refresh();
     } finally {
       setLoading(false);
     }
@@ -514,18 +514,14 @@ export default function App() {
                     disabled={!orgName.trim() || profile.saving}
                     onClick={async () => {
                       try {
-                        await profile.setProfile(orgName.trim());
-                        toast("success", "Profile updated", `Organization: ${orgName.trim()}`);
+                        const res = await profile.setProfile(orgName.trim());
+                        toast("success", "Profile updated", `Organization: ${orgName.trim()} • Confirmed in ${formatDuration(res.durationMs)}`);
                         setOrgName("");
                       } catch (e: any) {
                         console.error(e);
-                        const msg = e?.message ?? "";
-                        if (msg.includes("Transaction was not confirmed") || msg.includes("block height exceeded")) {
-                          toast("info", "Transaction sent", "Confirmation timed out. Refreshing...");
-                          await profile.refresh();
-                        } else {
-                          toast("error", "Failed to save", msg);
-                        }
+                        const fe = parseTxError(e, "Profile save");
+                        toast(fe.kind, fe.title, fe.message);
+                        if (fe.alreadyProcessed || fe.timedOut) await profile.refresh();
                       }
                     }}
                   >

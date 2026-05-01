@@ -5,6 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useProgram } from "./useProgram";
 import { participantPda, authorityPda, batchPda, certificatePda, batchFlagPda } from "./pdas";
 import { fetchProfileForParticipant } from "./useParticipantProfile";
+import { timeRpc } from "./txTiming";
 
 export type BatchRow = {
   pubkey: PublicKey;
@@ -163,20 +164,23 @@ export function useBatches() {
       setError(null);
 
       try {
-        const tx = await program.methods
-          .createBatch(batchId, ingredientKeys)
-          .accounts({
-            authority: auth,
-            manufacturer: manufacturerParticipantPda,
-            batch,
-            manufacturerPayer: publicKey,
-            systemProgram: SystemProgram.programId,
-          })
-          .rpc();
+        const { tx, durationMs } = await timeRpc(
+          program.methods
+            .createBatch(batchId, ingredientKeys)
+            .accounts({
+              authority: auth,
+              manufacturer: manufacturerParticipantPda,
+              batch,
+              manufacturerPayer: publicKey,
+              systemProgram: SystemProgram.programId,
+            }),
+          "confirmed",
+          program.provider.connection
+        );
 
         await refresh();
 
-        return { tx, batchPda: batch };
+        return { tx, durationMs, batchPda: batch };
       } finally {
         setCreating(false);
       }

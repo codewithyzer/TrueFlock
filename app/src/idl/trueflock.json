@@ -321,6 +321,71 @@
       ]
     },
     {
+      "name": "distribute_batch",
+      "discriminator": [
+        75,
+        80,
+        138,
+        222,
+        195,
+        82,
+        91,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "distributor"
+        },
+        {
+          "name": "batch"
+        },
+        {
+          "name": "distribution",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "batch"
+              }
+            ]
+          }
+        },
+        {
+          "name": "distributor_payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "destination",
+          "type": "string"
+        }
+      ]
+    },
+    {
       "name": "flag_batch",
       "discriminator": [
         38,
@@ -682,6 +747,19 @@
       ]
     },
     {
+      "name": "Distribution",
+      "discriminator": [
+        176,
+        85,
+        17,
+        11,
+        13,
+        194,
+        18,
+        1
+      ]
+    },
+    {
       "name": "FeedBatch",
       "discriminator": [
         132,
@@ -779,6 +857,11 @@
       "code": 6005,
       "name": "BatchNotCertified",
       "msg": "Batch not certified"
+    },
+    {
+      "code": 6006,
+      "name": "DestinationTooLong",
+      "msg": "Destination string too long (max 200 characters)"
     }
   ],
   "types": [
@@ -899,6 +982,38 @@
           {
             "name": "is_revoked",
             "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Distribution",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "batch",
+            "type": "pubkey"
+          },
+          {
+            "name": "distributor_participant",
+            "type": "pubkey"
+          },
+          {
+            "name": "distributor_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
+            "type": "string"
+          },
+          {
+            "name": "distributed_at",
+            "type": "i64"
           },
           {
             "name": "bump",

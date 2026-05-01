@@ -3,6 +3,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { useProgram } from "./useProgram";
 import { participantPda, profilePda } from "./pdas";
+import { timeRpc } from "./txTiming";
 
 export function useParticipantProfile() {
   const { publicKey } = useWallet();
@@ -42,17 +43,20 @@ export function useParticipantProfile() {
     }
     setSaving(true);
     try {
-      const tx = await program.methods
-        .setParticipantProfile(name)
-        .accounts({
-          participant: pda,
-          profile: profPda,
-          signer: publicKey,
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc();
+      const { tx, durationMs } = await timeRpc(
+        program.methods
+          .setParticipantProfile(name)
+          .accounts({
+            participant: pda,
+            profile: profPda,
+            signer: publicKey,
+            systemProgram: SystemProgram.programId,
+          }),
+        "confirmed",
+        program.provider.connection
+      );
       setOrganizationName(name);
-      return { tx };
+      return { tx, durationMs };
     } finally {
       setSaving(false);
     }
