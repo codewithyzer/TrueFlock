@@ -2,6 +2,7 @@ services:
   - type: web
     name: trueflock
     runtime: static
+    rootDir: app
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
     pullRequestPreviewsEnabled: true
