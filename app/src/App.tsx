@@ -146,9 +146,9 @@ export default function App() {
     }
   }, [initialBatchId]);
 
-  // Reset to overview when wallet disconnects
+  // Reset to overview when wallet disconnects (but keep trace panel accessible)
   useEffect(() => {
-    if (!publicKey) {
+    if (!publicKey && activePanel !== "trace") {
       setActivePanel("overview");
     }
   }, [publicKey]);

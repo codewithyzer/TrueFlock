@@ -29,6 +29,7 @@ import {
 import { useTraceBatch } from "../solana/useTraceBatch";
 import { useIngredients } from "../solana/useIngredients";
 import { useAllBatches } from "../solana/useAllBatches";
+import { useReadonlyProgram } from "../solana/useReadonlyProgram";
 import { CopyAddress } from "./CopyAddress";
 import { TruncatedText } from "./TruncatedText";
 
@@ -51,9 +52,10 @@ function parseHalalKey(ing: any): string {
 
 export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
     const [batchId, setBatchId] = useState(initialBatchId ?? "");
+    const readonlyProgram = useReadonlyProgram();
     const { traceBatch, loading, result, error } = useTraceBatch();
-    const ingredients = useIngredients();
-    const batches = useAllBatches();
+    const ingredients = useIngredients({ programOverride: readonlyProgram });
+    const batches = useAllBatches({ programOverride: readonlyProgram });
 
     const [ingredientsPage, setIngredientsPage] = useState(1);
     const [batchesPage, setBatchesPage] = useState(1);

@@ -20,9 +20,10 @@ export type BatchRow = {
   flaggedAt: number | null;
 };
 
-export function useAllBatches() {
+export function useAllBatches(options?: { programOverride?: any }) {
   const { publicKey } = useWallet();
-  const program = useProgram();
+  const ownProgram = useProgram();
+  const program = options?.programOverride ?? ownProgram;
 
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<BatchRow[]>([]);
@@ -126,12 +127,16 @@ export function useAllBatches() {
   }, [program]);
 
   useEffect(() => {
+    if (options?.programOverride) {
+      refresh();
+      return;
+    }
     if (!publicKey) {
       setItems([]);
       return;
     }
     refresh();
-  }, [refresh, publicKey]);
+  }, [refresh, publicKey, options?.programOverride]);
 
   return {
     items,

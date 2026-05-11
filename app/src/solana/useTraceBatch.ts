@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
-import { useProgram } from "./useProgram";
+import { useReadonlyProgram } from "./useReadonlyProgram";
 import { participantPda, profilePda, distributionPda, batchFlagPda } from "./pdas";
 
 export type TraceParticipant = {
@@ -68,7 +68,7 @@ async function fetchParticipantInfo(program: any, wallet: PublicKey): Promise<Tr
 }
 
 export function useTraceBatch() {
-  const program = useProgram();
+  const program = useReadonlyProgram();
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TraceResult | null>(null);

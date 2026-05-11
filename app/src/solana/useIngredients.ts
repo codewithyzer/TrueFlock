@@ -32,9 +32,11 @@ export type IngredientRow = {
 export function useIngredients(options?: {
   onlyMine?: boolean;
   onlyPending?: boolean;
+  programOverride?: any;
 }) {
   const { publicKey } = useWallet();
-  const program = useProgram();
+  const ownProgram = useProgram();
+  const program = options?.programOverride ?? ownProgram;
 
   const supplierParticipantPda = useMemo(() => {
     if (!publicKey) return null;
@@ -126,13 +128,17 @@ export function useIngredients(options?: {
   }, [program, publicKey, options?.onlyMine, options?.onlyPending]);
 
   useEffect(() => {
+    if (options?.programOverride) {
+      refresh();
+      return;
+    }
     if (!publicKey) {
       setItems([]);
       setError(null);
       return;
     }
     refresh();
-  }, [refresh, publicKey]);
+  }, [refresh, publicKey, options?.programOverride]);
 
   const createIngredient = useCallback(
     async (ingredientIdNum: number, name: string, description: string) => {
