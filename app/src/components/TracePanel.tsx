@@ -598,8 +598,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                             const ingPda = result.batch.ingredients[i]?.toBase58?.() ?? null;
                             const createdAt = ing.createdAt ?? ing.created_at;
                             const createdNum = createdAt ? (typeof createdAt === "number" ? createdAt : createdAt.toNumber?.() ?? null) : null;
-                            const verifiedAt = ing.verifiedAt ?? ing.verified_at;
-                            const verifiedNum = verifiedAt ? (typeof verifiedAt === "number" ? verifiedAt : verifiedAt.toNumber?.() ?? null) : null;
 
                             return (
                                 <div className="trace-step" key={i}>
