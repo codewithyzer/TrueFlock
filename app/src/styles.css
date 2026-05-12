@@ -86,9 +86,9 @@ a{ color: inherit; }
   position: sticky;
   top: 0;
   z-index: 100;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  background: rgba(10,13,18,0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(10,13,18,0.92);
   border-bottom: 1px solid var(--border);
 }
 
@@ -128,11 +128,14 @@ a{ color: inherit; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
-  font-size: 13px;
-  color: #0a0d12;
-  letter-spacing: -0.5px;
   flex-shrink: 0;
+  overflow: hidden;
+}
+.app-brand-logo img{
+  width: 70%;
+  height: 70%;
+  object-fit: cover;
+  display: block;
 }
 
 .app-nav-right{
@@ -154,7 +157,10 @@ a{ color: inherit; }
 .panel-tabs{
   display: flex;
   gap: 2px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
   margin-bottom: 32px;
   padding: 4px;
   background: var(--surface);
@@ -162,14 +168,18 @@ a{ color: inherit; }
   border-radius: 12px;
   position: relative;
 }
+.panel-tabs::-webkit-scrollbar{
+  display: none;
+}
 .tab-slider{
   position: absolute;
   top: 4px;
+  left: 0;
   height: calc(100% - 8px);
   border-radius: 9px;
   background: rgba(111,222,105,0.12);
   box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  transition: left 0.3s cubic-bezier(0.4,0,0.2,1), width 0.3s cubic-bezier(0.4,0,0.2,1);
+  transition: transform 0.25s ease, width 0.25s ease;
   pointer-events: none;
   z-index: 0;
 }
@@ -190,6 +200,8 @@ a{ color: inherit; }
   transition: color 0.2s;
   position: relative;
   z-index: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .tab-btn:hover{
   color: var(--text);
@@ -472,6 +484,10 @@ a{ color: inherit; }
   background: rgba(239,68,68,0.08);
   color: #e85454;
 }
+.status-badge.not-set{
+  background: rgba(255,255,255,0.04);
+  color: #6b7280;
+}
 
 /* ─── HINT BOX ─── */
 .hint-box{
@@ -543,61 +559,103 @@ a{ color: inherit; }
 /* ─── ROLE APPLY CARDS ─── */
 .role-cards{
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
 }
-@media (max-width: 700px){
+@media (max-width: 600px){
   .role-cards{ grid-template-columns: 1fr; }
 }
 .role-apply-card{
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 18px 16px;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 22px 20px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: rgba(255,255,255,0.02);
   color: var(--text);
   cursor: pointer;
   font-family: var(--font-body);
   text-align: left;
-  transition: border-color 0.2s, background 0.15s;
+  transition: border-color 0.25s, background 0.2s, transform 0.2s, box-shadow 0.25s;
+  overflow: hidden;
+}
+.role-apply-card::before{
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.role-apply-card[data-role="supplier"]::before{
+  background: linear-gradient(135deg, rgba(111,222,105,0.08), transparent 60%);
+}
+.role-apply-card[data-role="manufacturer"]::before{
+  background: linear-gradient(135deg, rgba(96,165,250,0.08), transparent 60%);
+}
+.role-apply-card[data-role="certifier"]::before{
+  background: linear-gradient(135deg, rgba(250,204,21,0.08), transparent 60%);
+}
+.role-apply-card[data-role="distributor"]::before{
+  background: linear-gradient(135deg, rgba(192,132,252,0.08), transparent 60%);
+}
+.role-apply-card:hover::before{
+  opacity: 1;
+}
+.role-apply-card:hover{
+  border-color: rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.04);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+}
+.role-apply-card:disabled{
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.role-apply-card:disabled::before{
+  opacity: 0;
+}
+.role-apply-icon{
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.role-apply-card[data-role="supplier"] .role-apply-icon{
+  background: rgba(111,222,105,0.10);
+  color: #6fde69;
+}
+.role-apply-card[data-role="manufacturer"] .role-apply-icon{
+  background: rgba(96,165,250,0.10);
+  color: #60a5fa;
+}
+.role-apply-card[data-role="certifier"] .role-apply-icon{
+  background: rgba(250,204,21,0.10);
+  color: #facc15;
+}
+.role-apply-card[data-role="distributor"] .role-apply-icon{
+  background: rgba(192,132,252,0.10);
+  color: #c084fc;
 }
 .roleTitle{
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.2px;
 }
 .roleDesc{
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.role-apply-card:hover{
-  border-color: rgba(255,255,255,0.12);
-  background: rgba(255,255,255,0.04);
-}
-.role-apply-card:disabled{
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.role-apply-icon{
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255,255,255,0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  margin-bottom: 2px;
+  line-height: 1.55;
 }
 
 /* ─── BACK TO HOME (with icon) ─── */
@@ -883,10 +941,50 @@ a{ color: inherit; }
   color: var(--green);
   background: rgba(111,222,105,0.08);
 }
+.trace-step-dot.ok.role-supplier{
+  border-color: #6fde69;
+  color: #6fde69;
+  background: rgba(111,222,105,0.10);
+}
+.trace-step-dot.ok.role-manufacturer{
+  border-color: #60a5fa;
+  color: #60a5fa;
+  background: rgba(96,165,250,0.10);
+}
+.trace-step-dot.ok.role-certifier{
+  border-color: #facc15;
+  color: #facc15;
+  background: rgba(250,204,21,0.10);
+}
+.trace-step-dot.ok.role-distributor{
+  border-color: #c084fc;
+  color: #c084fc;
+  background: rgba(192,132,252,0.10);
+}
 .trace-step-dot.warn{
   border-color: var(--warn);
   color: var(--warn);
   background: rgba(255,200,50,0.08);
+}
+.trace-step-dot.warn.role-supplier{
+  border-color: rgba(111,222,105,0.4);
+  color: rgba(111,222,105,0.5);
+  background: rgba(111,222,105,0.06);
+}
+.trace-step-dot.warn.role-manufacturer{
+  border-color: rgba(96,165,250,0.4);
+  color: rgba(96,165,250,0.5);
+  background: rgba(96,165,250,0.06);
+}
+.trace-step-dot.warn.role-certifier{
+  border-color: rgba(250,204,21,0.4);
+  color: rgba(250,204,21,0.5);
+  background: rgba(250,204,21,0.06);
+}
+.trace-step-dot.warn.role-distributor{
+  border-color: rgba(192,132,252,0.4);
+  color: rgba(192,132,252,0.5);
+  background: rgba(192,132,252,0.06);
 }
 .trace-step-dot.fail{
   border-color: var(--danger);

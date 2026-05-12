@@ -499,7 +499,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
 
                         {/* Step 1: Batch Creation */}
                         <div className="trace-step">
-                            <div className={`trace-step-dot ${result.manufacturerInfo ? "ok" : "warn"}`}>
+                            <div className={`trace-step-dot ${result.manufacturerInfo ? "ok" : "warn"} role-manufacturer`}>
                                 <Factory size={13} />
                             </div>
                             <div className="trace-step-content">
@@ -603,7 +603,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
 
                             return (
                                 <div className="trace-step" key={i}>
-                                    <div className={`trace-step-dot ${isApproved ? "ok" : isPending ? "warn" : "fail"}`}>
+                                    <div className={`trace-step-dot ${isApproved ? "ok" : isPending ? "warn" : "fail"} role-supplier`}>
                                         <Wheat size={13} />
                                     </div>
                                     <div className="trace-step-content">
@@ -664,7 +664,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
 
                         {/* Step 4: Certificate */}
                         <div className="trace-step">
-                            <div className={`trace-step-dot ${result.certificate ? "ok" : "warn"}`}>
+                            <div className={`trace-step-dot ${result.certificate ? "ok" : "warn"} role-certifier`}>
                                 <BadgeCheck size={13} />
                             </div>
                             <div className="trace-step-content">
@@ -724,7 +724,7 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
 
                         {/* Step 5: Distribution */}
                         <div className="trace-step">
-                            <div className={`trace-step-dot ${result.distribution ? "ok" : "warn"}`}>
+                            <div className={`trace-step-dot ${result.distribution ? "ok" : "warn"} role-distributor`}>
                                 <Truck size={13} />
                             </div>
                             <div className="trace-step-content">
@@ -738,6 +738,12 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                 </div>
                                 {result.distribution ? (
                                     <div className="kv" style={{ marginTop: 8 }}>
+                                        {result.distributorInfo && result.distributorInfo.organizationName && (
+                                            <>
+                                                <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
+                                                <div style={{ fontWeight: 600 }}>{result.distributorInfo.organizationName}</div>
+                                            </>
+                                        )}
                                         <div><MapPin size={10} style={{ verticalAlign: "-1px" }} /> Destination</div>
                                         <div>{result.distribution.destination}</div>
                                         <div><Calendar size={10} style={{ verticalAlign: "-1px" }} /> Distributed At</div>
@@ -753,12 +759,6 @@ export function TracePanel({ initialBatchId }: { initialBatchId?: string }) {
                                         </div>
                                         {result.distributorInfo && (
                                             <>
-                                                {result.distributorInfo.organizationName && (
-                                                    <>
-                                                        <div><Building2 size={10} style={{ verticalAlign: "-1px" }} /> Organization</div>
-                                                        <div style={{ fontWeight: 600 }}>{result.distributorInfo.organizationName}</div>
-                                                    </>
-                                                )}
                                                 <div><ShieldCheck size={10} style={{ verticalAlign: "-1px" }} /> Role Status</div>
                                                 <div>
                                                     <span className={`status-badge ${result.distributorInfo.approval === "Approved" ? "approved" : "pending"}`}>

@@ -233,13 +233,13 @@ export function AdminPanel() {
                                 ? "Not initialized"
                                 : authority.authorityPubkey
                                     ? <CopyAddress address={authority.authorityPubkey.toBase58()} />
-                                    : "---"}
+                                    : <span className="status-badge not-set">N/A</span>}
                     </div>
 
                     <div>You are Authority</div>
                     <div>
                         {authorityNotInitialized
-                            ? "---"
+                            ? <span className="status-badge not-set">N/A</span>
                             : authority.loading
                                 ? "Loading..."
                                 : authority.isAuthority
@@ -300,7 +300,7 @@ export function AdminPanel() {
 
                 <div className="kv" style={{ marginTop: 10 }}>
                     <div>Derived PDA</div>
-                    <div>{participantPda ? <CopyAddress address={participantPda.toBase58()} /> : "---"}</div>
+                    <div>{participantPda ? <CopyAddress address={participantPda.toBase58()} /> : <span className="status-badge not-set">N/A</span>}</div>
                 </div>
 
                 <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>

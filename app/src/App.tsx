@@ -32,6 +32,7 @@ import { parseTxError } from "./solana/txErrors";
 import { useToast } from "./components/Toast";
 import { CopyAddress } from "./components/CopyAddress";
 
+import chickenLogo from "./assets/Chicken.png";
 import { AdminPanel } from "./components/AdminPanel";
 import { SupplierPanel } from "./components/SupplierPanel";
 import { CertifierPanel } from "./components/CertifierPanel";
@@ -60,7 +61,7 @@ function PanelTabs({
     { key: "certifier", label: "Certifier", icon: <BadgeCheck size={14} /> },
     { key: "distributor", label: "Distributor", icon: <Truck size={14} /> },
     { key: "trace", label: "Trace", icon: <ScanSearch size={14} /> },
-    { key: "admin", label: "Admin", icon: <ShieldCheck size={14} /> },
+    { key: "admin", label: "Authority", icon: <ShieldCheck size={14} /> },
   ];
 
   const tabs = allTabs.filter(tab => {
@@ -75,32 +76,33 @@ function PanelTabs({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const [slider, setSlider] = useState({ left: 0, width: 0 });
+  const sliderRef = useRef<HTMLDivElement>(null);
 
   const updateSlider = useCallback(() => {
-    const container = containerRef.current;
     const btn = btnRefs.current.get(active);
-    if (!container || !btn) return;
-    const cr = container.getBoundingClientRect();
-    const br = btn.getBoundingClientRect();
-    setSlider({ left: br.left - cr.left, width: br.width });
+    const slider = sliderRef.current;
+    if (!btn || !slider) return;
+    slider.style.transform = `translateX(${btn.offsetLeft}px)`;
+    slider.style.width = `${btn.offsetWidth}px`;
   }, [active]);
 
   useLayoutEffect(() => {
     updateSlider();
-  }, [updateSlider]);
+  }, [updateSlider, tabs.length]);
 
   useEffect(() => {
     window.addEventListener("resize", updateSlider);
     return () => window.removeEventListener("resize", updateSlider);
   }, [updateSlider]);
 
+  useEffect(() => {
+    const btn = btnRefs.current.get(active);
+    if (btn) btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  }, [active]);
+
   return (
     <div className="panel-tabs" ref={containerRef}>
-      <div
-        className="tab-slider"
-        style={{ left: slider.left, width: slider.width }}
-      />
+      <div className="tab-slider" ref={sliderRef} />
       {tabs.map((t) => (
         <button
           key={t.key}
@@ -240,7 +242,7 @@ export default function App() {
       <div className="app-nav">
         <div className="app-nav-inner">
           <Link to="/" className="app-brand">
-            <div className="app-brand-logo">TF</div>
+            <div className="app-brand-logo"><img src={chickenLogo} alt="TF" /></div>
             TrueFlock
           </Link>
           <div className="app-nav-right">
@@ -278,7 +280,7 @@ export default function App() {
                 <div>Network</div>
                 <div>Solana Devnet</div>
                 <div>Address</div>
-                <div>{publicKey ? <CopyAddress address={publicKey.toBase58()} truncate={false} /> : "---"}</div>
+                <div>{publicKey ? <CopyAddress address={publicKey.toBase58()} truncate={false} /> : <span className="status-badge not-set">Not Connected</span>}</div>
               </div>
 
               {!publicKey && (
@@ -303,16 +305,28 @@ export default function App() {
 
               <div className="kv">
                 <div>Participant PDA</div>
-                <div>{participant.pda ? <CopyAddress address={participant.pda.toBase58()} /> : "---"}</div>
+                <div>{participant.pda ? <CopyAddress address={participant.pda.toBase58()} /> : <span className="status-badge not-set">N/A</span>}</div>
 
                 <div>Registered</div>
-                <div>{participant.exists ? "Yes" : "No"}</div>
+                <div>
+                  {participant.exists
+                    ? <span className="status-badge approved"><CheckCircle2 size={11} /> Yes</span>
+                    : <span className="status-badge not-set"><XCircle size={11} /> Not Registered</span>}
+                </div>
 
                 <div>Assigned Role</div>
-                <div>{participant.exists ? participant.role : "---"}</div>
+                <div>
+                  {participant.exists
+                    ? <span className="status-badge approved">{participant.role}</span>
+                    : <span className="status-badge not-set">No Role Assigned</span>}
+                </div>
 
                 <div>Organization</div>
-                <div>{profile.organizationName ?? "---"}</div>
+                <div>
+                  {profile.organizationName
+                    ? <span className="status-badge approved">{profile.organizationName}</span>
+                    : <span className="status-badge not-set">Not Set</span>}
+                </div>
 
                 <div>Approval Status</div>
                 <div>
@@ -320,7 +334,7 @@ export default function App() {
                     <span className={`status-badge ${participant.approval === "Approved" ? "approved" : participant.approval === "Pending" ? "pending" : "rejected"}`}>
                       {participant.approval}
                     </span>
-                  ) : "---"}
+                  ) : <span className="status-badge not-set">N/A</span>}
                 </div>
               </div>
 
@@ -390,17 +404,9 @@ export default function App() {
 
               <div className="kv">
                 <div>Program ID</div>
-                <div>{program ? <CopyAddress address={program.programId.toBase58()} /> : "---"}</div>
+                <div>{program ? <CopyAddress address={program.programId.toBase58()} /> : <span className="status-badge not-set">N/A</span>}</div>
                 <div>Framework</div>
                 <div>Anchor (Rust)</div>
-                <div>Approved</div>
-                <div>
-                  {roleGate.isApproved ? (
-                    <span className="status-badge approved"><CheckCircle2 size={11} /> Yes</span>
-                  ) : (
-                    <span className="status-badge pending"><XCircle size={11} /> No</span>
-                  )}
-                </div>
               </div>
 
               <div className="hint-box" style={{ marginTop: 14 }}>
@@ -434,26 +440,33 @@ export default function App() {
               style={{ marginBottom: 16 }}
             />
 
+            {publicKey && !orgName.trim() && (
+              <div className="hint-box" style={{ marginBottom: 14 }}>
+                <Info size={14} />
+                <span>Enter your <strong>organization name</strong> above before selecting a role.</span>
+              </div>
+            )}
+
             <div className="role-cards">
-              <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("supplier")}>
+              <button className="role-apply-card" data-role="supplier" disabled={!publicKey || loading || !orgName.trim()} onClick={() => applyRole("supplier")}>
                 <div className="role-apply-icon"><Wheat size={22} /></div>
                 <div className="roleTitle">Supplier</div>
                 <div className="roleDesc">Register raw feed ingredients on-chain with compositional data and origin details.</div>
               </button>
 
-              <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("manufacturer")}>
+              <button className="role-apply-card" data-role="manufacturer" disabled={!publicKey || loading || !orgName.trim()} onClick={() => applyRole("manufacturer")}>
                 <div className="role-apply-icon"><Factory size={22} /></div>
                 <div className="roleTitle">Manufacturer</div>
                 <div className="roleDesc">Create feed batches by combining verified halal ingredients into production records.</div>
               </button>
 
-              <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("certifier")}>
+              <button className="role-apply-card" data-role="certifier" disabled={!publicKey || loading || !orgName.trim()} onClick={() => applyRole("certifier")}>
                 <div className="role-apply-icon"><BadgeCheck size={22} /></div>
                 <div className="roleTitle">Certifier</div>
                 <div className="roleDesc">Audit and verify ingredient halal status, then issue on-chain certificates for batches.</div>
               </button>
 
-              <button className="role-apply-card" disabled={!publicKey || loading} onClick={() => applyRole("distributor")}>
+              <button className="role-apply-card" data-role="distributor" disabled={!publicKey || loading || !orgName.trim()} onClick={() => applyRole("distributor")}>
                 <div className="role-apply-icon"><Truck size={22} /></div>
                 <div className="roleTitle">Distributor</div>
                 <div className="roleDesc">Distribute certified halal feed batches to farms and markets with full on-chain traceability.</div>
@@ -479,10 +492,18 @@ export default function App() {
             {participant.error && <p className="p" style={{ color: "var(--danger)" }}>Error: {participant.error}</p>}
             <div className="kv">
               <div>Registered</div>
-              <div>{participant.exists ? "Yes" : "No"}</div>
+              <div>
+                {participant.exists
+                  ? <span className="status-badge approved"><CheckCircle2 size={11} /> Yes</span>
+                  : <span className="status-badge not-set"><XCircle size={11} /> Not Registered</span>}
+              </div>
 
               <div>Assigned Role</div>
-              <div>{participant.exists ? participant.role : "---"}</div>
+              <div>
+                {participant.exists
+                  ? <span className="status-badge approved">{participant.role}</span>
+                  : <span className="status-badge not-set">No Role Assigned</span>}
+              </div>
 
               <div>Approval</div>
               <div>
@@ -490,11 +511,15 @@ export default function App() {
                   <span className={`status-badge ${participant.approval === "Approved" ? "approved" : participant.approval === "Pending" ? "pending" : "rejected"}`}>
                     {participant.approval}
                   </span>
-                ) : "---"}
+                ) : <span className="status-badge not-set">N/A</span>}
               </div>
 
               <div>Organization</div>
-              <div>{profile.organizationName ?? "---"}</div>
+              <div>
+                {profile.organizationName
+                  ? <span className="status-badge approved">{profile.organizationName}</span>
+                  : <span className="status-badge not-set">Not Set</span>}
+              </div>
             </div>
 
             {participant.exists && (

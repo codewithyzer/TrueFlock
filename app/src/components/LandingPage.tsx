@@ -21,6 +21,7 @@ import {
   Bird,
 } from "lucide-react";
 import "../LandingPage.css";
+import chickenLogo from ".././assets/Chicken.png";
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -60,7 +61,7 @@ export default function LandingPage() {
       <nav>
         <div className="lp-container nav-inner">
           <a href="#" className="lp-brand">
-            <div className="lp-logo">TF</div>
+            <div className="lp-app-brand-logo"><img src={chickenLogo} alt="TF" /></div>
             TrueFlock
           </a>
           <div className="nav-links">
@@ -701,11 +702,11 @@ export default function LandingPage() {
           <div className="footer-top">
             <div className="footer-brand">
               <div className="lp-brand" style={{ textDecoration: "none" }}>
-                <div className="lp-logo">TF</div>
+                <div className="lp-app-brand-logo"><img src={chickenLogo} alt="TF" /></div>
                 TrueFlock
               </div>
               <p>
-                An early-stage blockchain platform working toward transparent,
+                A Decentralized Application working toward transparent,
                 verifiable halal compliance in poultry feed supply chains. Born
                 from Computer Engineering research, built in the open.
               </p>
@@ -772,7 +773,7 @@ export default function LandingPage() {
           </div>
           <div className="footer-bottom">
             <span>
-              © 2024 TrueFlock · Early-Stage Research Project · Computer
+              © 2026 TrueFlock · Thesis Project · Computer
               Engineering
             </span>
             <div className="solana-badge">

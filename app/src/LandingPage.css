@@ -130,6 +130,15 @@ html {
   text-decoration: none;
   color: var(--text);
 }
+
+.lp-brand {
+  transition: .15s;
+}
+
+.lp-brand:hover {
+  opacity: 0.85;
+}
+
 .landing-page .lp-logo {
   width: 36px;
   height: 36px;
@@ -1034,4 +1043,22 @@ html {
   .nav-links {
     display: none;
   }
+}
+
+.lp-app-brand-logo{
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.lp-app-brand-logo img{
+  width: 70%;
+  height: 70%;
+  object-fit: cover;
+  display: block;
 }
